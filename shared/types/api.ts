@@ -1,19 +1,5 @@
-import type { z } from 'zod'
-import type {
-  demoImageMetadataSchema,
-  demoRecognitionInputSchema,
-  demoChatMessageSchema,
-  demoFormulaContextSchema,
-} from '../schemas/demo-input'
-
-/** Shared business contracts. Python-specific response fields belong in a server adapter. */
+/** Contracts shared by account tasks and their inference adapters. */
 export type RecognitionMode = 'handwritten' | 'printed'
-export type TaskStatus = 'queued' | 'processing' | 'completed' | 'failed'
-
-export type ImageMetadata = z.output<typeof demoImageMetadataSchema>
-
-/** Day 1 sends metadata only. A real upload will supply an owned fileId. */
-export type RecognitionRequest = z.output<typeof demoRecognitionInputSchema>
 
 export interface RecognitionResult {
   requestId: string
@@ -23,35 +9,15 @@ export interface RecognitionResult {
   confidence?: number
 }
 
-export interface FormulaVersion {
-  id: string
-  latex: string
-  createdAt: string
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
 }
 
-export interface Formula {
-  id: string
-  title: string
-  originalLatex: string
-  latex: string
+export interface FormulaContext {
   versionId: string
-  versions: FormulaVersion[]
-  categoryId: string | null
-  favorite: boolean
-  createdAt: string
-  updatedAt: string
-  source: 'demo' | 'mock-recognition'
-  imageName?: string
+  latex: string
 }
-
-export interface Category {
-  id: string
-  name: string
-}
-
-export type ChatMessage = z.output<typeof demoChatMessageSchema>
-
-export type FormulaContext = z.output<typeof demoFormulaContextSchema>
 
 export interface ChatRequest {
   responseKind?: 'TEXT' | 'FORMULA_EXPLANATION'
@@ -61,17 +27,7 @@ export interface ChatRequest {
   messages: ChatMessage[]
 }
 
-export interface ChatResponse {
-  requestId: string
-  message: ChatMessage
-  formulaVersionId: string | null
-  isMock: boolean
-}
-
 export interface HealthResponse {
   status: 'ok'
   app: string
-  recognition: 'mock'
-  chat: 'mock'
-  persistence: 'browser-demo'
 }

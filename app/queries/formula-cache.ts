@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/vue-query'
-import { formulaQueryKeys, type LibraryPages } from './formula-queries'
+import { formulaQueryKeys, libraryQueryKind, type LibraryPages } from './formula-queries'
 
 export type LibraryRecordChange = { kind: 'remove' } | { kind: 'favorite'; value: boolean }
 
@@ -10,11 +10,15 @@ export function updateLibraryRecords(
   id: string,
   change: LibraryRecordChange,
 ) {
-  const prefix = [...formulaQueryKeys.owner(owner), 'library']
+  const prefix = formulaQueryKeys.libraries(owner)
 
   void client.cancelQueries({ queryKey: prefix })
   for (const query of client.getQueryCache().findAll({ queryKey: prefix })) {
-    const favoritesOnly = query.queryKey[3] === 'favorites'
+    const kind = libraryQueryKind(query.queryKey, owner)
+
+    if (!kind) continue
+
+    const favoritesOnly = kind === 'favorites'
 
     client.setQueryData<LibraryPages>(
       query.queryKey,

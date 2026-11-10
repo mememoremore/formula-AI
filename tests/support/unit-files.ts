@@ -37,6 +37,7 @@ export const vitestLogicFiles = [
   'tests/input-contract.test.ts',
   'tests/output-contract.test.ts',
   'tests/task-input.test.ts',
-  'tests/demo-input.test.ts',
+  'tests/mock-providers.test.ts',
+  'tests/chat-generation.test.ts',
   'tests/observability-notification.test.ts',
 ]

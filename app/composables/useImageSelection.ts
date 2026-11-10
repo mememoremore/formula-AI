@@ -1,9 +1,7 @@
 /** 登录往返保留当前标签页的 File；不把图片写入持久化浏览器存储。 */
 export function useImageSelection() {
-  const { replacePreview, preview } = useUploadPreview()
+  const { replacePreview } = useUploadPreview()
   const { file, originalFile } = useNuxtApp().$uploadDraft
-
-  if (import.meta.client && !file.value && preview.value?.formulaId) replacePreview(null)
 
   const checking = ref(false)
   const selectionError = ref('')

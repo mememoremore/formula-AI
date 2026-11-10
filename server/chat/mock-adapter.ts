@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { replyMock } from '../services/mock-chat'
+import { mockChatText } from '../services/mock-chat'
 import type { ChatAdapter } from './adapter'
 
 export const mockChatAdapter: ChatAdapter = {
@@ -23,7 +23,7 @@ export const mockChatAdapter: ChatAdapter = {
             examples: [],
             warnings: ['当前使用模拟回答。'],
           })
-        : replyMock(input).message.content
+        : mockChatText(input)
     for (let index = 0; index < text.length; index += 12) {
       await delay(40, undefined, { signal })
       yield { text: text.slice(index, index + 12) }

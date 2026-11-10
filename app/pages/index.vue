@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { displayFormulaTitle } from '#shared/formula-title'
 
-const workspace = useWorkspace()
+const workspace = useAccountSession()
 
 await useAccountSession()
 
 const home = useHomeOverview(workspace)
-const { demo, recent, demoFormula, demoConversation, preview, loading } = home
+const { recent, loading } = home
 const { error: sessionError, status: sessionStatus } = home.session
 
 await home.request
@@ -15,21 +15,21 @@ await home.request
   <div class="home-brand">
     <AppBrand :account-user="home.session.data.value?.user ?? null" />
   </div>
-  <HomeHero :camera-to="home.cameraTo.value" :upload-to="home.uploadTo.value" />
+  <HomeHero :camera-to="home.cameraTo" :upload-to="home.uploadTo" />
   <section class="home-recents" aria-labelledby="home-recents-title" :aria-busy="loading">
     <div class="section-heading">
       <div>
         <p class="section-kicker">留住思考的轨迹</p>
         <h2 id="home-recents-title">继续探索</h2>
       </div>
-      <NuxtLink :to="home.libraryTo.value" class="text-button">
+      <NuxtLink :to="home.libraryTo" class="text-button">
         公式库
         <AppIcon name="arrowRight" :size="14" />
       </NuxtLink>
     </div>
     <div v-if="sessionError" class="card status-panel home-feedback" role="alert">
       <h3>账号状态暂时无法确认</h3>
-      <p>请重新连接后读取记录；这里不会自动切换为演示数据。</p>
+      <p>请重新连接后读取你的记录。</p>
       <button
         class="text-button"
         :disabled="sessionStatus === 'pending'"
@@ -61,7 +61,7 @@ await home.request
         <button class="text-button" @click="home.retryRecent">重试最近记录</button>
       </div>
       <RecentEntryCard
-        v-if="!demo && recent.conversation"
+        v-if="recent.conversation"
         label="最近创建的对话"
         :title="
           recent.conversation.latex
@@ -78,21 +78,6 @@ await home.request
         :to="'/ai/' + recent.conversation.id"
       />
       <RecentEntryCard
-        v-else-if="demo && demoConversation"
-        label="继续本机对话"
-        v-bind="demoConversation"
-        sample
-      />
-      <RecentEntryCard
-        v-else-if="demo && demoFormula"
-        label="试着问问为什么"
-        title="从一个公式开始思考"
-        subtitle="体验公式解释与连续提问"
-        :latex="demoFormula.latex"
-        :to="'/ai/new?space=demo&formulaId=' + demoFormula.id"
-        sample
-      />
-      <RecentEntryCard
         v-for="formula in recent.formulas"
         :key="formula.id"
         label="最近保存的公式"
@@ -105,39 +90,19 @@ await home.request
           formula.imageId ? '/api/account/files/' + formula.imageId + '/content' : undefined
         "
       />
-      <RecentEntryCard
-        v-if="demo && demoFormula"
-        :label="demoFormula.source === 'demo' ? '示例公式' : '本机公式'"
-        :title="demoFormula.title"
-        :subtitle="
-          demoFormula.source === 'demo'
-            ? '本机预置示例 · 并非真实识别结果'
-            : '本次演示识别，仅保存在浏览器'
-        "
-        :latex="demoFormula.latex"
-        :to="'/result/' + demoFormula.id"
-        :image-src="preview?.formulaId === demoFormula.id ? preview.url : undefined"
-        sample
-      />
       <div
-        v-if="
-          !recent.failed.length &&
-          !home.request.error.value &&
-          !recent.formulas.length &&
-          (!demo || !demoFormula)
-        "
+        v-if="!recent.failed.length && !home.request.error.value && !recent.formulas.length"
         class="card"
       >
         <EmptyState
           title="等待你的第一笔"
           description="上传一张清晰的公式图片，把新的思考留在这里。"
           action-label="去识别"
-          :action-to="home.uploadTo.value"
+          :action-to="home.uploadTo"
         />
       </div>
     </div>
   </section>
-  <p v-if="demo && !sessionError" class="home-note">本机演示 · 登录后可保存真实识别记录</p>
 </template>
 <style scoped>
 .home-brand :deep(a) {

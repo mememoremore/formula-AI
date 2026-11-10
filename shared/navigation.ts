@@ -7,14 +7,13 @@ export const mainTabs = [
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
-/** 同一入口保留筛选；跨入口只携带用户明确选择的空间。 */
+/** 同一入口保留筛选；跨入口不携带旧空间参数。 */
 export function mainTabDestination(
   target: (typeof mainTabs)[number]['to'],
   route: { path: string; fullPath: string; query: { space?: unknown } },
 ): string {
   if (route.path === target) return route.fullPath
-  const space = route.query.space
-  return target + (space === 'demo' || space === 'account' ? '?space=' + space : '')
+  return target
 }
 const knownPath =
   /^(?:\/|\/library|\/ai(?:\/new|\/[a-zA-Z0-9-]+)?|\/profile(?:\/edit)?|\/upload|\/settings|\/help|\/feedback|\/about|\/(?:formulas|recognitions|exports|result)\/[a-zA-Z0-9-]+)$/

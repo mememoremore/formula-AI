@@ -1,3 +1,4 @@
+import { accountReadKeys } from '../utils/account-cache'
 import type { ConversationPage } from '#shared/types/tasks'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 
@@ -8,7 +9,7 @@ export function useConversationListing(ownerId: string) {
     fetcher = useAccountFetch()
   const query = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
   const request = useAsyncData(
-    `account-conversations-${ownerId}`,
+    accountReadKeys.conversations(ownerId),
     async (_app, { signal }) => {
       const q = query.value
       const page = await fetcher<ConversationPage>('/api/account/conversations', {
@@ -25,7 +26,7 @@ export function useConversationListing(ownerId: string) {
       watch: [query],
       getCachedData: (_key, app, ctx) =>
         ctx.cause === 'initial' && app.isHydrating
-          ? app.payload.data[`account-conversations-${ownerId}`]
+          ? app.payload.data[accountReadKeys.conversations(ownerId)]
           : undefined,
     },
   )

@@ -1,10 +1,11 @@
+import { accountReadKeys } from '../utils/account-cache'
 import type { RecognitionHistoryPage } from '#shared/types/tasks'
 import { mergeLibraryItems, readHistoryWindow } from '~/utils/library-state'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 
 export function useAccountHistory(ownerId: string, query = '') {
   const accountFetch = useAccountFetch()
-  const key = 'account-history-' + ownerId + (query ? ':' + encodeURIComponent(query) : '')
+  const key = accountReadKeys.history(ownerId, query)
   const cached = useNuxtData<RecognitionHistoryPage>(key)
   const revalidate = !!cached.data.value && !useNuxtApp().isHydrating
   const boundary = ref(cached.data.value?.items.at(-1)?.id ?? null)

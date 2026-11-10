@@ -3,14 +3,14 @@ import { libraryView } from '#shared/navigation'
 
 definePageMeta({
   contentWidth: 'workspace',
-  middleware: 'workspace',
+  middleware: 'auth',
   alias: ['/account/library', '/account/favorites', '/account/history', '/favorites', '/history'],
 })
 useHead({ title: '我的公式库 · Formula AI' })
 
 const route = useRoute()
 const { query, search } = useLibraryFilters()
-const { data: account, error, refresh, demo, status } = useWorkspace()
+const { data: account, error, refresh, status } = useAccountSession()
 
 await useAccountSession()
 </script>
@@ -32,7 +32,6 @@ await useAccountSession()
   <div v-else-if="status === 'pending'" class="card status-panel" role="status">
     正在确认公式空间…
   </div>
-  <DemoLibrary v-else-if="demo" />
   <template v-else-if="account?.user">
     <LibrarySearch v-model="query" @search="search" />
     <LibraryViews />
@@ -50,7 +49,6 @@ await useAccountSession()
       :owner-id="account.user.id"
     />
   </template>
-  <p v-if="demo && !error" class="library-demo-note">本机演示 · 数据仅保存在当前浏览器</p>
 </template>
 <style scoped>
 .library-brand :deep(a) {
@@ -99,13 +97,6 @@ h1 {
   display: block;
   width: 100%;
   height: auto;
-}
-.library-demo-note {
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  margin: 24px 0 0;
-  line-height: 1.8;
 }
 @media (min-width: 390px) {
   .library-hero {

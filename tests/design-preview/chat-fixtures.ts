@@ -295,6 +295,5 @@ export async function chatFixture(event: H3Event) {
       versions: [{ id: 'v1', number: 1, latex: 'x^2-5x+6=0' }],
     }
   if (path.startsWith('/api/account/versions/')) return state.value.context
-  if (path === '/api/chat') return { message: { role: 'assistant', content: answer }, isMock: true }
   throw createError({ statusCode: 501, message: 'R8 替身拒绝未声明请求：' + path })
 }

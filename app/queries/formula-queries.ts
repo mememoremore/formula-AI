@@ -27,15 +27,24 @@ export type AccountQueryFetch = <T>(
 export const formulaQueryKeys = {
   all: ['account-formula-views'] as const,
   owner: (owner: string | undefined) => ['account-formula-views', owner ?? null] as const,
+  libraries: (owner: string | undefined) => [...formulaQueryKeys.owner(owner), 'library'] as const,
   categories: (owner: string | undefined) =>
     [...formulaQueryKeys.owner(owner), 'categories'] as const,
   library: (owner: string | undefined, kind: LibraryKind, filters: LibraryFilters) =>
     [
-      ...formulaQueryKeys.owner(owner),
-      'library',
+      ...formulaQueryKeys.libraries(owner),
       kind,
       { q: filters.q ?? '', category: filters.category ?? '' },
     ] as const,
+}
+
+/** Only interpret keys from this account's declared library namespace. */
+export function libraryQueryKind(key: readonly unknown[], owner: string): LibraryKind | undefined {
+  const [namespace, account, resource, kind] = key
+
+  if (namespace !== formulaQueryKeys.all[0] || account !== owner || resource !== 'library')
+    return undefined
+  return kind === 'library' || kind === 'favorites' ? kind : undefined
 }
 
 export function createAccountQueryClient(server = false) {

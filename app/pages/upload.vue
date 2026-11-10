@@ -1,43 +1,40 @@
 <script setup lang="ts">
-import type { RecognitionRequest, RecognitionResult } from '#shared/types/api'
-import { workspaceFeedback } from '~/utils/workspace-feedback'
-import { recognitionInvalidates } from '~/utils/recognition-state'
-import { normalizeOptionalFormulaTitle, optionalFormulaTitleFeedback } from '#shared/formula-title'
-
-definePageMeta({ bottomNav: false, middleware: 'workspace', contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, middleware: 'auth', contentWidth: 'reading' })
 useHead({ title: '公式识别 · Formula AI' })
 
-const route = useRoute(),
-  fileInput = ref<HTMLInputElement>(),
-  cameraInput = ref<HTMLInputElement>()
-const { preview, attachFormula, replacePreview } = useUploadPreview()
+const route = useRoute()
+const fileInput = ref<HTMLInputElement>()
+const cameraInput = ref<HTMLInputElement>()
+const session = useAccountSession()
+const selection = useImageSelection()
 const { file, originalFile, checking, selectionError, selectImage, removeImage, applyCrop } =
-  useImageSelection()
+  selection
+const { preview } = useUploadPreview()
+
+await session
+
+const { error: sessionError, status: sessionStatus, refresh: refreshSession } = session
+const submission = useRecognitionSubmission(session, selection)
 const {
-  data: account,
-  error: sessionError,
-  status: sessionStatus,
-  refresh: refreshSession,
-  demo,
-} = useWorkspace()
-
-await useAccountSession()
-
-const accountFlow = computed(() => !!account.value?.user && !demo.value)
-const ownerId = computed(() =>
-  sessionStatus.value === 'success' && !sessionError.value && accountFlow.value
-    ? account.value?.user?.id
-    : undefined,
-)
-const flow = useAccountRecognition(ownerId)
-const draft = useNuxtApp().$uploadDraft,
-  { mode } = draft
+  ownerId,
+  flow,
+  mode,
+  draft,
+  requestedTitle,
+  titleFeedback,
+  pending,
+  error,
+  buttonLabel,
+  recognize,
+} = submission
 const source = ref<'camera' | 'image'>(route.query.source === 'camera' ? 'camera' : 'image')
-const requestedTitle = ref('')
-const titleFeedback = computed(() => optionalFormulaTitleFeedback(requestedTitle.value))
-const { addRecognition } = useDemoLibrary()
+
+// Crop UI owns only the temporary dialog; submission owns the account request lifecycle.
 const cropping = ref(false)
 const recropping = ref(false)
+const feedback = computed(() => selectionError.value || error.value)
+const blocked = computed(() => submission.blocked.value || cropping.value || checking.value)
+const selectionLocked = computed(() => blocked.value || flow.uncertain.value)
 
 watch(originalFile, (value) => {
   recropping.value = false
@@ -61,149 +58,10 @@ function recrop() {
   cropping.value = true
 }
 
-const pending = ref(false),
-  error = ref('')
-const feedback = computed(() => selectionError.value || error.value)
-const blocked = computed(
-  () =>
-    pending.value ||
-    cropping.value ||
-    checking.value ||
-    sessionStatus.value !== 'success' ||
-    !!sessionError.value ||
-    (accountFlow.value && !flow.recoveryReady.value) ||
-    !!titleFeedback.value,
-)
-const selectionLocked = computed(() => blocked.value || (accountFlow.value && flow.uncertain.value))
-let sequence = 0,
-  disposed = false,
-  demoController: AbortController | undefined
-
-function cancel() {
-  sequence++
-  flow.cancel()
-  demoController?.abort()
-  pending.value = false
-}
-
-const identity = computed(() =>
-  sessionStatus.value !== 'success' || sessionError.value
-    ? 'unconfirmed'
-    : accountFlow.value
-      ? 'account:' + ownerId.value
-      : 'demo',
-)
-
-watch(
-  identity,
-  (value) => {
-    cancel()
-    if (value === 'unconfirmed') return
-    if (draft.ownerId.value && value !== 'account:' + draft.ownerId.value) {
-      removeImage()
-      draft.ownerId.value = null
-    }
-    if (ownerId.value) draft.ownerId.value = ownerId.value
-  },
-  { immediate: true, flush: 'sync' },
-)
-watch(
-  [sessionStatus, () => account.value?.user?.id],
-  ([status, id]) => {
-    if (status === 'success') draft.confirmOwner(id ?? null)
-  },
-  { immediate: true, flush: 'sync' },
-)
-watch(
-  file,
-  () => {
-    cancel()
-    error.value = ''
-  },
-  { flush: 'sync' },
-)
-watch(
-  flow.receipt,
-  (value) => {
-    if (value) {
-      mode.value = value.mode
-      requestedTitle.value = value.requestedTitle ?? ''
-    }
-  },
-  { immediate: true },
-)
-
 function choose(value: 'camera' | 'image') {
   if (selectionLocked.value) return
   source.value = value
   ;(value === 'camera' ? cameraInput : fileInput).value?.click()
-}
-
-//
-async function recognize() {
-  if (blocked.value || (!file.value && !flow.receipt.value)) return
-
-  const token = ++sequence,
-    original = file.value,
-    space = identity.value
-
-  pending.value = true
-  error.value = ''
-  try {
-    if (accountFlow.value) {
-      const task = await flow.recognize(
-        original,
-        mode.value,
-        normalizeOptionalFormulaTitle(requestedTitle.value) ?? undefined,
-      )
-
-      if (disposed || token !== sequence || identity.value !== space) return
-      clearNuxtData((key) => recognitionInvalidates(key, 'submitted'))
-      file.value = null
-      replacePreview(null)
-      await navigateTo('/recognitions/' + encodeURIComponent(task.id))
-    } else if (original) {
-      demoController = new AbortController()
-
-      const body: RecognitionRequest = {
-        image: {
-          name: original.name,
-          mimeType: original.type as 'image/jpeg' | 'image/png',
-          size: original.size,
-        },
-        mode: mode.value,
-      }
-      const result = await $fetch<RecognitionResult>('/api/recognitions', {
-        method: 'POST',
-        body,
-        signal: demoController.signal,
-        retry: 0,
-        timeout: 15_000,
-      })
-
-      if (disposed || token !== sequence || identity.value !== space) return
-
-      const formula = addRecognition(
-        result,
-        original.name,
-        normalizeOptionalFormulaTitle(requestedTitle.value) ?? undefined,
-      )
-
-      attachFormula(formula.id)
-      file.value = null
-      await navigateTo('/result/' + encodeURIComponent(formula.id) + '?space=demo')
-    }
-  } catch (cause) {
-    if (!disposed && token === sequence)
-      error.value = workspaceFeedback(
-        cause,
-        accountFlow.value
-          ? '连接结果暂未确认，请用原请求重试，并在最近识别中核对。'
-          : '演示暂时无法完成，请重试。',
-      )
-  } finally {
-    if (token === sequence) pending.value = false
-  }
 }
 
 function beforeUnload(event: BeforeUnloadEvent) {
@@ -215,26 +73,8 @@ function beforeUnload(event: BeforeUnloadEvent) {
 
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onScopeDispose(() => {
-  disposed = true
-  cancel()
   if (import.meta.client) window.removeEventListener('beforeunload', beforeUnload)
 })
-
-const buttonLabel = computed(() =>
-  sessionError.value || sessionStatus.value !== 'success'
-    ? '等待账号确认'
-    : pending.value
-      ? flow.stage.value === 'uploading'
-        ? '正在上传图片…'
-        : accountFlow.value
-          ? '正在提交识别任务…'
-          : '正在生成演示结果…'
-      : flow.receipt.value
-        ? '确认上次识别提交'
-        : accountFlow.value
-          ? '识别'
-          : '开始本机演示（模拟）',
-)
 </script>
 <template>
   <PageHeader title="公式识别" back-to="/" />
@@ -257,10 +97,6 @@ const buttonLabel = computed(() =>
     <button class="text-button" @click="refreshSession()">重新连接账号</button>
   </div>
   <p v-else-if="sessionStatus === 'pending'" class="info-note" role="status">正在确认公式空间…</p>
-  <p v-else-if="!accountFlow" class="upload-space">
-    <AppIcon :name="accountFlow ? 'shield' : 'info'" :size="16" />
-    本机演示 · 固定样例，不代表真实识别
-  </p>
   <input
     ref="fileInput"
     type="file"
@@ -374,7 +210,7 @@ const buttonLabel = computed(() =>
           }}
         </p>
       </div>
-      <p v-if="flow.uncertain.value && accountFlow && !pending" class="info-note recovery-note">
+      <p v-if="flow.uncertain.value && !pending" class="info-note recovery-note">
         上次提交结果尚未确认，将沿用原图片和请求继续确认。为避免重复任务，暂时不能更换图片或模式。
       </p>
       <p
@@ -395,20 +231,7 @@ const buttonLabel = computed(() =>
           {{ buttonLabel }}
         </button>
       </div>
-      <NuxtLink
-        v-if="accountFlow"
-        to="/library?space=account&view=recent"
-        class="text-button recent-link"
-      >
-        查看最近识别
-      </NuxtLink>
-      <NuxtLink
-        v-else-if="sessionStatus === 'success' && !sessionError"
-        :to="{ path: '/login', query: { redirect: route.fullPath } }"
-        class="text-button recent-link"
-      >
-        登录并使用账号识别
-      </NuxtLink>
+      <NuxtLink to="/library?view=recent" class="text-button recent-link">查看最近识别</NuxtLink>
     </section>
   </div>
   <details v-if="ownerId" class="upload-usage">

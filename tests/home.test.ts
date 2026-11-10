@@ -1,8 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { loadHomeRecent, homeDemoConversation } from '../app/utils/home-overview'
-import { demoFormulas, demoCategories } from '../shared/demo/formulas'
-import type { DemoState } from '../shared/types/demo'
+import { loadHomeRecent } from '../app/utils/home-overview'
 import type { FormulaLibraryPage } from '../shared/types/library'
 import type { ConversationPage } from '../shared/types/tasks'
 
@@ -62,29 +60,5 @@ test('取消后的旧结果不能作为首页成功结果提交', async () => {
       controller.signal,
     ),
     { name: 'AbortError' },
-  )
-})
-test('游客继续对话保留旧版本，忽略孤立会话且不伪造时间', () => {
-  const state: DemoState = {
-    schemaVersion: 1,
-    formulas: structuredClone(demoFormulas),
-    categories: structuredClone(demoCategories),
-    chats: {},
-  }
-  const formula = state.formulas[0]!
-  const oldVersion = formula.versions[0]!
-  formula.versions.push({ ...oldVersion, id: 'new-version', latex: 'x=2' })
-  formula.versionId = 'new-version'
-  state.chats['version:missing'] = [{ role: 'user', content: '孤立' }]
-  state.chats['version:' + oldVersion.id] = [{ role: 'user', content: '原版本的问题' }]
-  const entry = homeDemoConversation(state)!
-  assert.equal(entry.latex, oldVersion.latex)
-  assert.equal(entry.subtitle, '原版本的问题')
-  assert.ok(entry.to.includes('demoVersionId=' + encodeURIComponent(oldVersion.id)))
-  assert.equal(homeDemoConversation({ ...state, chats: {} }), undefined)
-  assert.equal(
-    homeDemoConversation({ ...state, chats: { general: [{ role: 'user', content: '自由问题' }] } })
-      ?.to,
-    '/ai/new?space=demo',
   )
 })

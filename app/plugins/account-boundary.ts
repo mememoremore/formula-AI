@@ -4,7 +4,7 @@ import { privateAccountKey } from '~/utils/account-state'
 import { MANUAL_CREATION_RECOVERY_KEY } from '~/utils/manual-creation'
 import { EXPORT_RECOVERY_KEY } from '~/utils/export-state'
 
-/** 只观察已确认身份；网络失败不会被当作退出，也不会擅自清除演示数据。 */
+/** 只观察已确认身份；网络失败不视为退出，确认账号变化后才清理私有状态。 */
 export default defineNuxtPlugin({
   name: 'account-boundary',
   dependsOn: ['account-query'],

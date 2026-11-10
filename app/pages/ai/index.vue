@@ -1,13 +1,12 @@
 <script setup lang="ts">
 definePageMeta({
-  middleware: 'workspace',
+  middleware: 'auth',
   contentWidth: 'reading',
   alias: '/account/conversations',
 })
 useHead({ title: 'AI 助手 · Formula AI' })
 
-const route = useRoute(),
-  session = useAccountSession()
+const session = useAccountSession()
 
 await session
 
@@ -15,12 +14,6 @@ const ownerId = computed(() =>
   session.status.value === 'success' && !session.error.value
     ? session.data.value?.user?.id
     : undefined,
-)
-const demo = computed(
-  () =>
-    session.status.value === 'success' &&
-    !session.error.value &&
-    (route.query.space === 'demo' || !ownerId.value),
 )
 const intents = useNuxtApp().$chatDraft
 
@@ -31,11 +24,6 @@ watch(
   },
   { immediate: true, flush: 'sync' },
 )
-if (typeof route.query.formulaId === 'string' && route.query.space !== 'account')
-  await navigateTo(
-    { path: '/ai/new', query: { space: 'demo', formulaId: route.query.formulaId } },
-    { replace: true },
-  )
 </script>
 <template>
   <div class="ai-page">
@@ -53,20 +41,6 @@ if (typeof route.query.formulaId === 'string' && route.query.space !== 'account'
       <p>暂时无法连接账号服务。</p>
       <button class="text-button" @click="session.refresh()">重新连接</button>
     </div>
-    <template v-else-if="demo">
-      <NuxtLink to="/ai/new?space=demo" class="button button-primary button-block">
-        <AppIcon name="plus" :size="19" />
-        打开本机演示对话
-      </NuxtLink>
-      <EmptyState
-        title="从一个问题开始"
-        description="本机演示按公式保存模拟对话。再次打开可继续普通演示；从演示公式进入可继续对应记录。账号列表与本机记录独立。"
-      />
-      <NuxtLink to="/login?redirect=/ai" class="text-button">
-        登录使用账号 AI
-        <AppIcon name="arrowRight" :size="15" />
-      </NuxtLink>
-    </template>
     <AccountConversations v-else-if="ownerId" :key="ownerId" :owner-id="ownerId" />
   </div>
 </template>

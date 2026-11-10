@@ -1,6 +1,6 @@
 # 当前接口说明
 
-本文件描述产品使用的账号 API。完整路径和处理顺序以 [server/api/account](../server/api/account) 为准，输入结构以 [shared/schemas](../shared/schemas) 和服务端解析器为准。旧的 /api/recognitions、/api/chat、/api/formulas 属于兼容代码，不是新的公开账号协议。
+本文件描述产品使用的账号 API。完整路径和处理顺序以 [server/api/account](../server/api/account) 为准，输入结构以 [shared/schemas](../shared/schemas) 和服务端解析器为准。旧访客 /api/recognitions、/api/chat、/api/formulas 已移除并返回 404；正式账号 API 路径不变。
 
 ## 公共约束
 
@@ -86,6 +86,6 @@ question 是非空文本且长度最多 2000 个 UTF-16 单元。SSE 已实现�
 
 ## 诊断与服务间协议
 
-浏览器通过 /api/account/telemetry/traces 和 /api/account/telemetry/errors 上报受控诊断。服务端仍做身份、大小、速率、路径和敏感字段过滤，不允许任意正文作为日志写入。/api/health 只能用于基础存活判断，不能证明所有账号依赖或真实模型已就绪；/api/metrics 用于受控采集。
+浏览器通过 /api/account/telemetry/traces 和 /api/account/telemetry/errors 上报受控诊断。服务端仍做身份、大小、速率、路径和敏感字段过滤，不允许任意正文作为日志写入。/api/health 仅返回 status 与 app，不再返回固定 mock/browser-demo 字段，只能用于基础存活判断，不能证明所有账号依赖或真实模型已就绪；/api/metrics 用于受控采集。
 
 Python HTTP 协议由 [识别适配器](../server/services/recognition-adapter.ts)和 [Python 服务](../services/recognition)共同定义。响应需要关联 requestId、非空受限 LaTeX 和安全的 modelVersion。额外响应字段不构成可信权限；外部传入 isMock 不决定真实模型状态。详见[模型运行手册](Docker模型服务操作手册.md)。

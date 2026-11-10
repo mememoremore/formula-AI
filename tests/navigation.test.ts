@@ -41,17 +41,17 @@ test('公式相关页面归库，非法筛选回到全部', () => {
   assert.equal(libraryView(['favorites']), 'all')
 })
 
-test('同入口保留筛选和锚点，跨入口只传递明确的空间', () => {
+test('同入口保留筛选和锚点，跨入口不再传播旧演示空间', () => {
   const route = {
     path: '/library',
     fullPath: '/library?view=favorites&q=x&space=demo#items',
     query: { space: 'demo', q: 'x' },
   }
   assert.equal(mainTabDestination('/library', route), route.fullPath)
-  assert.equal(mainTabDestination('/ai', route), '/ai?space=demo')
+  assert.equal(mainTabDestination('/ai', route), '/ai')
   assert.equal(
     mainTabDestination('/profile', { ...route, query: { space: 'account' } }),
-    '/profile?space=account',
+    '/profile',
   )
   assert.equal(mainTabDestination('/', { ...route, query: { space: ['demo'] } }), '/')
 })

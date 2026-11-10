@@ -65,3 +65,41 @@ test('write invalidation is limited to the original owner and includes categorie
   await invalidateFormulaQueries(cache, undefined)
   expect(cache.getQueryState(other)?.isInvalidated).toBe(false)
 })
+
+test('library key parsing accepts only the declared owner and library namespace', async () => {
+  const { libraryQueryKind } = await import('../app/queries/formula-queries')
+  expect(libraryQueryKind(formulaQueryKeys.library('a', 'favorites', {}), 'a')).toBe('favorites')
+  expect(libraryQueryKind(formulaQueryKeys.library('a', 'library', {}), 'a')).toBe('library')
+  for (const key of [
+    formulaQueryKeys.library('b', 'favorites', {}),
+    formulaQueryKeys.categories('a'),
+    ['unrelated', 'a', 'library', 'favorites', {}],
+    [...formulaQueryKeys.owner('a'), 'library', 'unknown', {}],
+  ])
+    expect(libraryQueryKind(key, 'a')).toBeUndefined()
+})
+
+test('confirmed removal updates all own lists but leaves other accounts and non-library caches intact', async () => {
+  const { updateLibraryRecords } = await import('../app/queries/formula-cache')
+  const cache = client()
+  const own = formulaQueryKeys.library('a', 'library', {})
+  const favorites = formulaQueryKeys.library('a', 'favorites', {})
+  const other = formulaQueryKeys.library('b', 'library', {})
+  const malformed = [...formulaQueryKeys.libraries('a'), 'unsupported']
+  const data = {
+    pages: [{ items: [{ id: 'one', favorite: true }], nextCursor: null }],
+    pageParams: [null],
+  }
+  for (const key of [own, favorites, other, malformed]) cache.setQueryData(key, data)
+  updateLibraryRecords(cache, 'a', 'one', { kind: 'favorite', value: false })
+  expect(cache.getQueryData(own)).toEqual({
+    ...data,
+    pages: [{ items: [{ id: 'one', favorite: false }], nextCursor: null }],
+  })
+  expect(cache.getQueryData(favorites)).toEqual({
+    ...data,
+    pages: [{ items: [], nextCursor: null }],
+  })
+  expect(cache.getQueryData(other)).toEqual(data)
+  expect(cache.getQueryData(malformed)).toEqual(data)
+})

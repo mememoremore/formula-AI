@@ -47,6 +47,7 @@ export default defineConfig({
         'app/utils/**/*.ts',
         'app/queries/**/*.ts',
         'app/composables/useAccountMutation.ts',
+        'app/composables/useRecognitionSubmission.ts',
         'app/composables/useFormulaMutations.ts',
         'app/composables/useManualFormulaCreation.ts',
         'app/composables/useAccountLibrary.ts',

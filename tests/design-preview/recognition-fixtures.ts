@@ -168,13 +168,6 @@ export async function recognitionFixture(event: H3Event) {
       formulaId: status === 'COMPLETED' ? 'r7-formula' : null,
     }
   }
-  if (path === '/api/recognitions')
-    return {
-      requestId: 'r7-demo-result',
-      latex: 'x^2-5x+6=0',
-      modelVersion: 'preview-mock',
-      isMock: true,
-    }
   if (path === '/api/account/formulas/r7-formula')
     return {
       id: 'r7-formula',

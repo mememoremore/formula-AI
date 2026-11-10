@@ -12,6 +12,7 @@ for (const viewport of [320, 390, 430, 1440])
 if (mode === 'e2e')
   runs.push(
     { viewport: 390, file: 'current-formula.spec.ts' },
+    { viewport: 390, file: 'account-only.spec.ts' },
     { viewport: 1440, file: 'layout-polish.spec.ts' },
     ...[
       'explanation-math.spec.ts',

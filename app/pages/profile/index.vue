@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'workspace', contentWidth: 'reading', alias: '/account' })
+definePageMeta({ middleware: 'auth', contentWidth: 'reading', alias: '/account' })
 useHead({ title: '我的 · Formula AI' })
 
 const session = useAccountSession()
@@ -149,26 +149,6 @@ const personal = [
 }
 .profile-page > .menu-list.section {
   margin-top: 18px;
-}
-.demo-entry {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px;
-  min-width: 0;
-}
-.demo-entry > div {
-  flex: 1;
-  min-width: 0;
-}
-.demo-entry h2 {
-  font-size: 16px;
-}
-.demo-entry p {
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--color-text-secondary);
-  margin-top: 6px;
 }
 .status-panel h1 {
   font-size: 22px;

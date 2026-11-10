@@ -77,7 +77,7 @@ const errorCode = computed(
   </div>
   <div v-else-if="!ownerId" class="card status-panel" role="alert">
     <h2>请登录后查看</h2>
-    <p>账号公式不会转为本机演示结果。</p>
+    <p>请重新连接账号后读取公式。</p>
     <NuxtLink
       :to="{ path: '/login', query: { redirect: route.fullPath } }"
       class="button button-primary"

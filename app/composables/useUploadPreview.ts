@@ -3,7 +3,6 @@ export interface UploadPreview {
   name: string
   size: number
   mimeType: 'image/jpeg' | 'image/png'
-  formulaId?: string
 }
 
 /** Object URLs live for this browser session and are never written to localStorage. */
@@ -15,9 +14,5 @@ export function useUploadPreview() {
     preview.value = value
   }
 
-  function attachFormula(id: string) {
-    if (preview.value) preview.value.formulaId = id
-  }
-
-  return { preview, replacePreview, attachFormula }
+  return { preview, replacePreview }
 }
