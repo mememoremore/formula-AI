@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormulaLibraryPage, FormulaLibraryItem } from '#shared/types/library'
 
-const props = defineProps<{ ownerId: string }>()
+const props = defineProps<{ ownerId: string; title?: string }>()
 const emit = defineEmits<{ close: []; selected: [formula: FormulaLibraryItem] }>()
 const draft = ref(''),
   query = ref(''),
@@ -80,7 +80,13 @@ async function more() {
 }
 </script>
 <template>
-  <AppModal :open="true" title="选择对话中的公式" sheet contained-scroll @close="emit('close')">
+  <AppModal
+    :open="true"
+    :title="title || '选择对话中的公式'"
+    sheet
+    contained-scroll
+    @close="emit('close')"
+  >
     <div class="picker-content">
       <form class="picker-search" role="search" @submit.prevent="query = draft.trim()">
         <label class="sr-only" for="context-search">搜索库中公式</label>

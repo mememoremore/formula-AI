@@ -130,6 +130,7 @@ test('公式库只列出本人数据，响应私有且不泄漏存储或认证�
       'latex',
       'title',
       'versionNumber',
+      'updatedAt',
     ].sort(),
   )
   assert.equal(result.items[0]!.imageId, null, '无原图的演示公式不应暴露其他文件编号')

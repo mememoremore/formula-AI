@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { testEnvironment } from '../support/integration'
 import { readTestOtp } from '../support/registration-mail'
 import { visit, captureFailure } from './browser'
+import type { SavedFormula } from '../../shared/types/workspace'
 
 test.afterEach(async ({ page }, info) => captureFailure(page, info))
 
@@ -103,4 +104,81 @@ test('资料schema保留头像省略/null与未确认写入草稿，多屏宽显
       fullPage: true,
     })
   }
+  await visit(page, '/profile')
+  const profile = page.getByRole('region', { name: '个人资料', exact: true })
+  const avatar = profile.getByRole('img', { name: '默认头像', exact: true })
+  const editProfile = profile.getByRole('link', { name: '编辑资料', exact: true })
+  await expect(avatar).toHaveAttribute('src', '/images/default-avatar.svg')
+  await expect(profile.getByRole('heading', { name: '原样草稿' })).toBeVisible()
+  await expect(editProfile).toHaveAttribute('href', '/profile/edit')
+  const reviewEntry = page.getByRole('region', { name: '间隔复习', exact: true })
+  await expect(reviewEntry).toContainText('今天没有待复习的公式，继续积累吧！')
+  await expect(reviewEntry.getByRole('link', { name: '进入复习', exact: true })).toHaveAttribute(
+    'href',
+    '/review',
+  )
+  await expect(reviewEntry.locator('.review-mark .katex')).toBeVisible()
+  await expect(reviewEntry.locator('.menu-chevron, .review-chevron')).toHaveCount(0)
+  await expect(
+    page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '我的' }),
+  ).toHaveAttribute('aria-current', 'page')
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    const avatarBox = await avatar.boundingBox()
+    const editBox = await editProfile.boundingBox()
+    const editLabelBox = await editProfile.locator('span').boundingBox()
+    expect(editBox!.height).toBeGreaterThanOrEqual(44)
+    expect(editLabelBox!.height).toBeLessThan(32)
+    expect(avatarBox!.x + avatarBox!.width).toBeLessThan(editBox!.x)
+    expect(avatarBox!.y + avatarBox!.height / 2).toBeCloseTo(editBox!.y + editBox!.height / 2, 0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+      true,
+    )
+    await page.screenshot({
+      path: test.info().outputPath('profile-overview-' + width + '.png'),
+      fullPage: true,
+    })
+  }
+
+  const created = await page.request.post('/api/account/formulas', {
+    headers,
+    data: { title: '待复习公式', latex: 'f(x)=x', requestKey: randomUUID() },
+  })
+  expect(created.status()).toBe(201)
+  const formula = (await created.json()) as SavedFormula
+  const scheduled = await page.request.put('/api/account/formulas/' + formula.id + '/learning', {
+    headers,
+    data: {
+      expectedRevision: 0,
+      expectedVersionId: formula.versions.at(-1)!.id,
+      mastery: 'unfamiliar',
+      notes: '',
+      conditions: '',
+      masteryNotes: '',
+      questions: [],
+      reviewEnabled: true,
+      firstReview: 'now',
+    },
+  })
+  expect(scheduled.status()).toBe(200)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await visit(page, '/profile')
+  await expect(reviewEntry).toContainText('今天有 1 条公式待复习')
+  await expect(reviewEntry.locator('.review-mark .katex')).toBeVisible()
+  await expect(reviewEntry.getByRole('link', { name: '查看待复习', exact: true })).toHaveAttribute(
+    'href',
+    '/review',
+  )
+  const reviewButton = reviewEntry.getByRole('link', { name: '查看待复习', exact: true })
+  await expect(reviewEntry.locator('.review-summary')).toHaveCSS('margin-top', '5px')
+  const reviewTargetBox = await reviewButton.boundingBox()
+  const reviewLabelBox = await reviewButton.locator('span').boundingBox()
+  expect(reviewTargetBox!.height).toBeGreaterThanOrEqual(44)
+  expect(reviewLabelBox!.height).toBeGreaterThanOrEqual(35)
+  expect(reviewLabelBox!.height).toBeLessThan(reviewTargetBox!.height)
+  expect((await reviewEntry.boundingBox())!.height).toBeGreaterThanOrEqual(128)
+  expect((await reviewEntry.boundingBox())!.height).toBeLessThan(144)
+  await expect(reviewEntry).toHaveCSS('background-image', /^linear-gradient/)
+  await expect(reviewEntry.locator('.review-marks > span')).toHaveCount(3)
+  await page.screenshot({ path: test.info().outputPath('profile-review-390.png'), fullPage: true })
 })

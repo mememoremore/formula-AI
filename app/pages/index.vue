@@ -15,17 +15,20 @@ await home.request
   <div class="home-brand">
     <AppBrand :account-user="home.session.data.value?.user ?? null" />
   </div>
-  <HomeHero :camera-to="home.cameraTo" :upload-to="home.uploadTo" />
+  <HomeHero :camera-to="home.cameraTo" />
+  <HomeFormulaRecommendations
+    v-if="!sessionError && home.session.data.value?.user"
+    :key="home.session.data.value.user.id"
+    :owner-id="home.session.data.value.user.id"
+    :formulas="recent.formulas"
+    @saved="home.retryRecent"
+  />
   <section class="home-recents" aria-labelledby="home-recents-title" :aria-busy="loading">
     <div class="section-heading">
       <div>
         <p class="section-kicker">留住思考的轨迹</p>
         <h2 id="home-recents-title">继续探索</h2>
       </div>
-      <NuxtLink :to="home.libraryTo" class="text-button">
-        公式库
-        <AppIcon name="arrowRight" :size="14" />
-      </NuxtLink>
     </div>
     <div v-if="sessionError" class="card status-panel home-feedback" role="alert">
       <h3>账号状态暂时无法确认</h3>

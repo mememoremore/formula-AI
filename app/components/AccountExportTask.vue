@@ -234,16 +234,11 @@ await request
       <p class="muted">文档按已保存的公式内容生成，离开后可以通过原链接继续查看。</p>
     </section>
     <p v-if="downloadFeedback" class="info-note section" role="status">{{ downloadFeedback }}</p>
-    <p v-if="task.status === 'COMPLETED' && !downloadPath" class="error-text section" role="alert">
-      文件暂时不可下载，请重新读取任务；不要重复提交导出。
-    </p>
-    <div class="card export-details section">
-      <h2>{{ task.title }}</h2>
-      <p>之后编辑公式，不会改变这份文档。下载已生成的文件不使用新额度。</p>
-      <NuxtLink :to="'/formulas/' + encodeURIComponent(task.formulaId)" class="text-button">
-        返回公式详情
-        <AppIcon name="arrowRight" :size="16" />
-      </NuxtLink>
+    <div v-if="task.status === 'COMPLETED' && !downloadPath && !error" class="section">
+      <p class="error-text" role="alert">文件暂时不可下载。</p>
+      <button class="text-button" :disabled="status === 'pending'" @click="refresh()">
+        重新读取任务
+      </button>
     </div>
     <button
       v-if="task.status === 'FAILED'"
@@ -261,35 +256,20 @@ await request
           : '已确认本次失败。重新提交仍使用本次提交的内容，并使用 1 次新的导出额度。'
       }}
     </p>
-    <button class="text-button section" :disabled="busy || status === 'pending'" @click="refresh()">
-      重新读取任务
-    </button>
   </template>
   <p v-if="feedback" class="error-text section" role="alert">{{ feedback }}</p>
-  <AccountUsage :owner-id="ownerId" />
 </template>
 <style scoped>
-.export-notice,
-.export-details {
+.export-notice {
   padding: clamp(18px, 5vw, 28px);
 }
-.export-notice p,
-.export-details p {
+.export-notice p {
   color: var(--color-muted);
   font-size: 13px;
   line-height: 1.9;
 }
-.export-notice h2,
-.export-details h2 {
+.export-notice h2 {
   font-size: 18px;
   overflow-wrap: anywhere;
-}
-.export-details {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-.export-details .text-button {
-  min-height: 44px;
 }
 </style>

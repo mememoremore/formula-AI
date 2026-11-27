@@ -1,6 +1,6 @@
 import { sweepOrphanImages, startOrphanCleanup } from '../server/resources/orphan-cleanup'
 import { testEnvironment } from './support/integration.ts'
-import test, { before, after } from 'node:test'
+import test, { before, after, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID, createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
@@ -67,25 +67,47 @@ before(async () => {
     .png()
     .toBuffer()
 })
+afterEach(async () => {
+  for (const ownerId of owners)
+    for (const name of Object.values(queues)) {
+      const jobs = await boss.findJobs(name, { data: { ownerId }, limit: 1000 })
+      if (jobs.length)
+        await boss.deleteJob(
+          name,
+          jobs.map((job) => job.id),
+        )
+    }
+  // 测试清理仅针对本套 fixture，网络守卫已限制到本次桶。
+  const files = await db.storedFile.findMany({ where: { ownerId: { in: owners } } })
+  for (const file of files) await store.remove(file.objectKey)
+  await db.resourceLease.deleteMany({ where: { ownerId: { in: owners } } })
+  await db.user.deleteMany({ where: { id: { in: owners } } })
+  owners.length = 0
+})
 after(async () => {
-  try {
-    for (const ownerId of owners)
-      for (const name of Object.values(queues)) {
-        const jobs = await boss.findJobs(name, { data: { ownerId }, limit: 1000 })
-        if (jobs.length)
-          await boss.deleteJob(
-            name,
-            jobs.map((job) => job.id),
-          )
-      }
-    // 测试清理仅针对本套 fixture，网络守卫已限制到本次桶。
-    const files = await db.storedFile.findMany({ where: { ownerId: { in: owners } } })
-    for (const file of files) await store.remove(file.objectKey)
-    await db.resourceLease.deleteMany({ where: { ownerId: { in: owners } } })
-    await db.user.deleteMany({ where: { id: { in: owners } } })
-  } finally {
-    await Promise.all([db.$disconnect(), db2.$disconnect(), boss.stop()])
-  }
+  await Promise.all([db.$disconnect(), db2.$disconnect(), boss.stop()])
+})
+
+test('两个文档写入许可跨账号并发竞争，第三项拒绝且不创建租约', async () => {
+  const ids = await Promise.all([owner(), owner(), owner()])
+  const results = await Promise.allSettled(
+    ids.map((ownerId) =>
+      reserveResource(db, {
+        ownerId,
+        purpose: 'DOCX_WRITE',
+        requestKey: randomUUID(),
+        bytes: 10,
+      }),
+    ),
+  )
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 2)
+  const rejected = results.filter((result) => result.status === 'rejected')
+  assert.equal(rejected.length, 1)
+  assert.equal(rejected[0]?.reason.code, 'DOCUMENT_BUSY')
+  assert.equal(
+    await db.resourceLease.count({ where: { ownerId: { in: ids }, purpose: 'DOCX_WRITE' } }),
+    2,
+  )
 })
 test('真实迁移具备有效请求部分唯一索引、非负预留及独立审计约束', async () => {
   const id = await owner()
@@ -859,6 +881,7 @@ test('图片删除回执丢失后保留DELETING和计量，下次核对恢复；
     'DELETING',
   )
   assert.equal((await cleanupFile(db, store, state.file.id, options)).outcome, 'DELETED')
+  const reviewCandidate = await ready(await owner())
   const uncertainHead = {
     ...store,
     async head(): Promise<null> {
@@ -868,6 +891,7 @@ test('图片删除回执丢失后保留DELETING和计量，下次核对恢复；
   const skipped = await sweepOrphanImages(db, uncertainHead, { batchSize: 1 })
   assert.equal(skipped.reviewed, 1)
   assert.equal(skipped.kept, 1)
+  assert.ok(await store.head!(reviewCandidate.file.objectKey))
   assert.ok(skipped.after, '单对象失败仍须推进游标')
   const batch = await sweepOrphanImages(db, store, { batchSize: 1 })
   assert.ok(batch.reviewed <= 1)

@@ -187,7 +187,7 @@ for (const width of [320, 390, 430, 1440])
     await visit(page, '/ai/' + first)
     await page.getByRole('link', { name: '查看历史', exact: true }).click()
     await expect(page).toHaveURL(/#explanation-history$/)
-    await expect(page.getByRole('link', { name: /解释完成/ })).toBeVisible()
+    await expect(page.locator('.explanation-history a').first()).toBeVisible()
     await page.getByRole('button', { name: '一键解释' }).click()
     await expect(page).toHaveURL(/\/ai\/[0-9a-f-]+$/)
     const second = page.url().split('/').at(-1)!

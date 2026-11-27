@@ -48,6 +48,13 @@ test:ui 是历史单元入口，不代表启动浏览器。覆盖率只对应已
 
     node --import=tsx scripts/test-isolated.ts queries 390 query-library.spec.ts
 
+多公式的定向手机验证（包括回执丢失、停止/继续与失败项重试）：
+
+    node --import=tsx scripts/test-isolated.ts e2e 390 recognition-batches.spec.ts
+    node --import=tsx scripts/test-isolated.ts e2e 390 multi-image-batches.spec.ts
+
+批次数据库、队列、文件清理及迁移兼容性用例登记在隔离集成组；真实模型推理不在这组替身验收结论内。
+
 完整矩阵由 [test-browser-matrix.ts](../scripts/test-browser-matrix.ts)定义，包含移动与桌面视口；新增页面需同时考虑空态、错误、长公式和滚动。浏览器模拟不能替代真实手机键盘及系统杀进程测试。
 
 需要手工观察隔离 API 时：
@@ -81,3 +88,15 @@ PowerShell 设置示例：
 本地质量分阶段日志在忽略目录 tmp/r16-quality；隔离运行清单位于 tmp/r1-test，安全摘要位于 tmp/r16-artifacts。CI 仅上传受控摘要，不上传 .env、Cookie、数据库或原始用户内容。内部目录中的 R 编号只是启动器兼容路径，不再代表文档交付阶段。
 
 测试结束自动清理匹配本次清单、标签和指纹的资源；残留检查使用 test:isolated:cleanup。不要以全局 prune、删数据库目录或删除开发卷代替清理。若检查失败，先查看对应阶段日志，再修复和复测，不以另一轮历史绿灯证明当前改动。
+
+检测与草稿：region-detection-protocol.test.ts验证Node协议，Python test_regions.py验证合成图几何边界；组件测试覆盖检测确认、取消、草稿账号/过期/容量/失败。recognition-preparation.spec.ts验证真实IndexedDB刷新恢复、显式重传与失败换图，390px额外模拟换图响应丢失；集成测试覆盖尝试幂等、历史引用保护及增量迁移。真实模型准确率需独立样本评估。
+
+公式管理测试：formula-management.test.ts覆盖批量原子性、过期、恢复代次及并发409；对应组件和浏览器旅程覆盖筛选清选择、批量分类、软删除和恢复。验收范围见[公式管理与回收站](FORMULA_MANAGEMENT.md)。
+
+任务中心由task-center.test.ts验证全局分页、四类状态、统计、归属和无副作用读取；组件覆盖轮询/取消/原停止命令，浏览器task-center.spec.ts覆盖任务查看、分页、聊天停止回执丢失及批次停止/继续入口。
+
+历史管理覆盖tests/history-management.test.ts、对应组件及四视口history-management.spec.ts；学习资料、复习及生成任务覆盖learning-input、formula-learning、learning-questions、learning组件与learning-loop.spec.ts，均纳入现有测试入口及浏览器矩阵。真实模型效果需另行评估。
+
+文档测试新增document-conversion、document-export、document-worker、document-import与组件/四视口document-export.spec.ts。构建额外验证打包目录可独立加载动态数学字体生成PNG；命令与证据边界见[复制与文档导出](COPY_EXPORT.md#验证入口)。
+
+关联与推荐覆盖intelligence-input、intelligence-state、formula-relations、formula-recommendations、recommendation-worker和四视口intelligence.spec.ts；模型边界采用受控替身，队列、事务、账号与迁移使用真实隔离环境。真实数学质量另行验证。见[关联与推荐](FORMULA_INTELLIGENCE.md#验证与边界)。

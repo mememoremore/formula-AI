@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { z } from 'zod'
+import { useEditorDraft } from '~/composables/useEditorDraft'
+import { useAccountQueryOwner } from '~/composables/useAccountQueryOwner'
 import { displayFormulaTitle } from '#shared/formula-title'
 import type { SavedFormula } from '#shared/types/workspace'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
@@ -27,21 +30,40 @@ const dirty = computed(() =>
   formulaDraftChanged({ title: title.value, latex: latex.value }, original.value),
 )
 const validation = computed(() => formulaDraftFeedback(title.value, latex.value))
-const { canLeave } = useFormulaDraftGuard(open, dirty, busy)
+const owner = useAccountQueryOwner()
+const formulaId = computed(() => props.formula.id)
+const local = useEditorDraft(
+  owner,
+  formulaId,
+  'formula',
+  z.strictObject({ title: z.string().max(100), latex: z.string().max(5000) }),
+  () => {
+    if (open.value && !busy.value) void reloadLatest()
+  },
+)
+const { canLeave } = useFormulaDraftGuard(open, dirty, busy, local.persisted)
+let base = ''
+let filling = false
 let controller: AbortController | undefined
 let disposed = false
 
-function fill(formula: SavedFormula) {
+function fill(formula: SavedFormula, restore = true) {
+  filling = true
+  base = JSON.stringify([formula.title, formula.versions.at(-1)?.id])
   expectedTitle.value = formula.title
   original.value = {
     title: displayFormulaTitle(formula.title, formula.versions[0]?.origin === 'RECOGNITION'),
     latex: formula.versions.at(-1)?.latex ?? '',
   }
-  title.value = original.value.title
-  latex.value = original.value.latex
+
+  const cached = restore ? local.read(base) : undefined
+
+  title.value = cached?.title ?? original.value.title
+  latex.value = cached?.latex ?? original.value.latex
   expectedVersionId.value = formula.versions.at(-1)?.id ?? ''
   feedback.value = ''
   conflicted.value = false
+  filling = false
 }
 
 watch(
@@ -49,8 +71,25 @@ watch(
   (value) => {
     if (!value) return
     fill(props.formula)
+    void reloadLatest()
   },
   { immediate: true },
+)
+
+watch(
+  [title, latex],
+  () => {
+    if (filling || !open.value) return
+    if (dirty.value) local.write(base, { title: title.value, latex: latex.value })
+    else local.clear()
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => JSON.stringify([props.formula.title, props.formula.versions.at(-1)?.id]),
+  () => {
+    if (open.value) fill(props.formula)
+  },
 )
 
 function close() {
@@ -73,7 +112,9 @@ async function save() {
     })
 
     if (disposed || props.formula.id !== id) return
-    original.value = { title: formula.title, latex: formula.versions.at(-1)?.latex ?? '' }
+    local.clear()
+    fill(formula, false)
+    local.published()
     emit('saved', formula)
     emit('close')
   } catch (error) {
@@ -81,10 +122,10 @@ async function save() {
 
     const conflict = (error as { statusCode?: number }).statusCode === 409
 
-    conflicted.value = conflict
-    feedback.value = conflict
-      ? '公式名称或内容已被其他窗口修改。草稿仍保留，可先复制草稿，再重新读取最新内容。'
-      : workspaceFeedback(error, '保存失败，草稿已保留，请检查网络后重试。')
+    if (conflict) {
+      conflicted.value = true
+      await reloadLatest()
+    } else feedback.value = workspaceFeedback(error, '保存失败，草稿已保留，请检查网络后重试。')
   }
 }
 
@@ -98,7 +139,7 @@ async function copyDraft() {
 }
 
 async function reloadLatest() {
-  if (busy.value || !canLeave()) return
+  if (busy.value) return
   operation.value = 'reload'
 
   const id = props.formula.id

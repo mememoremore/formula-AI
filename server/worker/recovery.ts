@@ -50,7 +50,14 @@ export async function startTaskRecovery(
   async function sweep() {
     let changed = 0,
       unresolved = 0
-    for (const kind of ['recognition', 'chat', 'export'] as const) {
+    for (const kind of [
+      'recognition',
+      'chat',
+      'export',
+      'learning',
+      'document',
+      'recommendation',
+    ] as const) {
       if (isStopped()) break
       // pg-boss决定到期后重试/最终失败；业务恢复不自行估计任务寿命。
       await boss.supervise(queues[kind])
@@ -70,7 +77,13 @@ export async function startTaskRecovery(
           ? await db.recognitionTask.findMany(query)
           : kind === 'chat'
             ? await db.chatTurn.findMany(query)
-            : await db.exportTask.findMany(query)
+            : kind === 'learning'
+              ? await db.learningQuestionTask.findMany(query)
+              : kind === 'recommendation'
+                ? await db.recommendationTask.findMany(query)
+                : kind === 'document'
+                  ? await db.documentExportTask.findMany(query)
+                  : await db.exportTask.findMany(query)
       if (!tasks.length) {
         delete cursors[kind]
         continue

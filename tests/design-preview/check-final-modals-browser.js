@@ -84,7 +84,7 @@ async function checkFinalModals(page) {
   await page.waitForFunction(() => location.pathname === '/exports/r10-export')
   await page.getByRole('button', { name: '下载 Word', exact: true }).waitFor()
   ensure(
-    (await page.getByRole('link', { name: '返回公式详情', exact: false }).getAttribute('href')) ===
+    (await page.getByRole('link', { name: '返回上一页', exact: true }).getAttribute('href')) ===
       '/formulas/r10-formula',
     '导出旧地址兼容与固定公式返回路径',
   )

@@ -36,6 +36,12 @@ test('旧地址一次映射并保留账号语境', () => {
 })
 test('公式相关页面归库，非法筛选回到全部', () => {
   assert.equal(navigationSection('/formulas/abc'), '/library')
+  assert.equal(navigationSection('/recycle-bin'), '/library')
+  assert.equal(navigationSection('/review'), '/library')
+  assert.equal(safeReturnPath('/review?scope=all#cards'), '/review?scope=all#cards')
+  assert.equal(navigationSection('/tasks'), '/profile')
+  assert.equal(safeReturnPath('/tasks?kind=chat'), '/tasks?kind=chat')
+  assert.equal(safeReturnPath('/recycle-bin'), '/recycle-bin')
   assert.equal(navigationSection('/ai/new'), '/ai')
   assert.equal(libraryView('recent'), 'recent')
   assert.equal(libraryView(['favorites']), 'all')

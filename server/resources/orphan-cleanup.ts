@@ -8,11 +8,18 @@ export function orphanPolicy(env: NodeJS.ProcessEnv = process.env) {
   if (!['off', 'report', 'apply'].includes(mode)) throw new Error('Invalid orphan cleanup mode')
   return { mode: mode as 'off' | 'report' | 'apply', intervalMs: 60000, batchSize: 50 }
 }
-/** 只扫描本桶已登记的已完成图片；不枚举、更不删除未知对象、模型或备份。 */
-export async function sweepOrphanImages(
+/** 只扫描本桶已登记的图片/受限DOCX导入；不枚举、更不删除未知对象、模型或备份。 */
+type OrphanSweepOptions = {
+  apply?: boolean
+  after?: string
+  batchSize?: number
+  signal?: AbortSignal
+}
+async function sweepOrphanFiles(
   db: PrismaClient,
   store: PrivateObjectStore,
-  options: { apply?: boolean; after?: string; batchSize?: number; signal?: AbortSignal } = {},
+  kind: 'image' | 'document',
+  options: OrphanSweepOptions = {},
 ) {
   const size = options.batchSize ?? 50
   if (!Number.isSafeInteger(size) || size < 1 || size > 100)
@@ -30,7 +37,14 @@ export async function sweepOrphanImages(
   const files = await db.storedFile.findMany({
     where: {
       bucket: store.bucket,
-      kind: 'IMAGE',
+      ...(kind === 'image'
+        ? { kind: 'IMAGE' as const }
+        : {
+            kind: 'DOCX' as const,
+            objectKey: { contains: '/documents/imports/' },
+            uploadKey: { not: null },
+            contentHash: { not: null },
+          }),
       OR: [{ status: 'READY', updatedAt: { lte: cutoff } }, { status: 'DELETING' }],
       ...(options.after ? { id: { gt: options.after } } : {}),
     },
@@ -46,7 +60,9 @@ export async function sweepOrphanImages(
       outcome = (
         await cleanupFile(db, store, file.id, {
           apply: options.apply,
-          managedImageBucket: store.bucket,
+          ...(kind === 'image'
+            ? { managedImageBucket: store.bucket }
+            : { managedDocumentBucket: store.bucket }),
         })
       ).outcome
     } catch (error) {
@@ -76,6 +92,20 @@ export async function sweepOrphanImages(
   })
   return result
 }
+export function sweepOrphanImages(
+  db: PrismaClient,
+  store: PrivateObjectStore,
+  options: OrphanSweepOptions = {},
+) {
+  return sweepOrphanFiles(db, store, 'image', options)
+}
+export function sweepOrphanDocumentImports(
+  db: PrismaClient,
+  store: PrivateObjectStore,
+  options: OrphanSweepOptions = {},
+) {
+  return sweepOrphanFiles(db, store, 'document', options)
+}
 export async function startOrphanCleanup(
   db: PrismaClient,
   store: PrivateObjectStore,
@@ -99,6 +129,7 @@ export async function startOrphanCleanup(
   let timer: NodeJS.Timeout | undefined,
     pending: Promise<void> | undefined,
     after: string | undefined
+  let documentAfter: string | undefined
   async function sweep() {
     if (signal.aborted) return
     try {
@@ -109,6 +140,13 @@ export async function startOrphanCleanup(
         signal,
       })
       after = result.after
+      const documents = await sweepOrphanDocumentImports(db, store, {
+        apply: options.mode === 'apply',
+        after: documentAfter,
+        batchSize: options.batchSize,
+        signal,
+      })
+      documentAfter = documents.after
     } catch (error) {
       diagnostic('storage.audit', {
         operation: 'orphan-cleanup',

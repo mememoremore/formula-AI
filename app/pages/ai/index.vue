@@ -4,7 +4,7 @@ definePageMeta({
   contentWidth: 'reading',
   alias: '/account/conversations',
 })
-useHead({ title: 'AI 助手 · Formula AI' })
+useHead({ title: 'AI 助手 · 墨析' })
 
 const session = useAccountSession()
 
@@ -29,10 +29,8 @@ watch(
   <div class="ai-page">
     <AppBrand :account-user="session.data.value?.user ?? null" />
     <header class="ai-intro">
-      <h1>
-        AI 助手
-        <span>✧</span>
-      </h1>
+      <h1>AI 助手</h1>
+      <span class="ai-star" aria-hidden="true">✧</span>
     </header>
     <div v-if="session.status.value === 'pending'" class="status-panel" role="status">
       正在确认账号…
@@ -46,25 +44,20 @@ watch(
 </template>
 <style scoped>
 .ai-intro {
-  padding: 12px 0 16px;
-}
-.eyebrow {
-  color: var(--color-primary);
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0 8px;
 }
 .ai-intro h1 {
   font-size: 26px;
   line-height: 1.4;
-  margin: 8px 0;
+  margin: 2px 0;
 }
-.ai-intro h1 span {
-  margin-left: 14px;
+.ai-star {
+  font-size: 26px;
+  line-height: 1;
   color: var(--color-primary);
-}
-.ai-intro > p:last-child {
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  line-height: 1.8;
 }
 </style>

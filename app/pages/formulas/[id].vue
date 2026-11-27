@@ -8,10 +8,26 @@ definePageMeta({
   contentWidth: 'reading',
   alias: '/account/formulas/:id',
 })
-useHead({ title: '公式详情 · Formula AI' })
+useHead({ title: '公式详情 · 墨析' })
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
+
+// URL fragments are available after hydration, not during server rendering.
+onMounted(() => {
+  watch(
+    () => route.hash,
+    (hash) => {
+      if (hash === '#recommendations')
+        void navigateTo(
+          { path: '/', query: { recommendationFormula: id.value }, hash: '#recommendations' },
+          { replace: true },
+        )
+    },
+    { immediate: true },
+  )
+})
+
 const session = useAccountSession()
 const deletion = useFormulaDeleteMutation()
 
@@ -41,7 +57,7 @@ const { showToast } = useToast()
 
 function saved(value: SavedFormula) {
   update(value)
-  showToast('公式已保存。')
+  showToast('已保存')
 }
 
 async function removeFormula() {
@@ -49,11 +65,11 @@ async function removeFormula() {
   deleteError.value = ''
   try {
     await deletion.execute(id.value)
-    showToast('公式已删除。')
+    showToast('已移入回收站，可在10天内恢复。')
     await navigateTo('/library?space=account')
   } catch (error) {
     if (isAccountWriteCancelled(error)) return
-    deleteError.value = workspaceFeedback(error, '删除失败，请稍后重试。')
+    deleteError.value = workspaceFeedback(error, '暂时无法移入回收站，请稍后重试。')
   }
 }
 
@@ -62,7 +78,7 @@ const errorCode = computed(
 )
 </script>
 <template>
-  <PageHeader title="公式详情" back-to="/library?space=account" />
+  <PageHeader class="formula-page-header" title="公式详情" back-to="/library?space=account" />
   <div
     v-if="session.status.value === 'pending' || request.status.value === 'pending'"
     class="card status-panel"
@@ -94,11 +110,8 @@ const errorCode = computed(
         (isRandomFormulaName(formula.title) || formula.title === '未命名公式')
       "
       :latex="current.latex"
-      :image-src="formula.image ? '/api/account/files/' + formula.image.id + '/content' : undefined"
-      :badge="manual ? '手动输入' : current.isMock ? '模拟结果' : undefined"
-      :manual="manual"
+      :badge="!manual && current.isMock ? '模拟结果' : undefined"
       deletable
-      :original-latex="manual ? current.latex : undefined"
       @edit="showEditor = true"
       @remove="showDelete = true"
     >
@@ -106,6 +119,12 @@ const errorCode = computed(
         <AccountFormulaOrganization :formula="formula" @saved="update" />
       </template>
       <template #primary>
+        <AccountFormulaRelations
+          :key="identity + ':relations'"
+          :formula-id="id"
+          :owner-id="ownerId"
+          :version-id="current.id"
+        />
         <AccountFormulaExplanations
           :key="identity + ':explanations'"
           :formula="formula"
@@ -116,6 +135,7 @@ const errorCode = computed(
         <AccountExport :formula="formula" />
       </template>
     </FormulaDetailContent>
+    <AccountFormulaLearning :key="identity + ':learning'" :formula-id="id" :owner-id="ownerId" />
     <AccountFormulaEditor
       :key="identity + ':editor'"
       :open="showEditor"
@@ -124,16 +144,16 @@ const errorCode = computed(
       @saved="saved"
       @reloaded="update"
     />
-    <AppModal :open="showDelete" title="删除公式" @close="!deleting && (showDelete = false)">
+    <AppModal :open="showDelete" title="移入回收站" @close="!deleting && (showDelete = false)">
       <div class="stack">
-        <p>删除后，这条公式将从公式库中隐藏。已有对话和导出记录会保留。</p>
+        <p>移入后10天内可在回收站恢复。已有对话和导出记录会保留。</p>
         <p v-if="deleteError" class="error-text" role="alert">{{ deleteError }}</p>
         <div class="delete-actions">
           <button class="button button-white" :disabled="deleting" @click="showDelete = false">
             取消
           </button>
           <button class="button delete-button" :disabled="deleting" @click="removeFormula">
-            {{ deleting ? '正在删除…' : '确认删除' }}
+            {{ deleting ? '正在移入…' : '确认移入回收站' }}
           </button>
         </div>
       </div>
@@ -158,6 +178,9 @@ const errorCode = computed(
 </template>
 
 <style scoped>
+.formula-page-header {
+  margin-bottom: 10px;
+}
 .delete-actions {
   display: flex;
   gap: 10px;

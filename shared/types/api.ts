@@ -15,12 +15,13 @@ export interface ChatMessage {
 }
 
 export interface FormulaContext {
+  id?: string
   versionId: string
   latex: string
 }
 
 export interface ChatRequest {
-  responseKind?: 'TEXT' | 'FORMULA_EXPLANATION'
+  responseKind?: 'TEXT' | 'FORMULA_EXPLANATION' | 'LEARNING_QUESTIONS' | 'FORMULA_RECOMMENDATIONS'
   promptVersion?: string | null
   baseExplanation?: { question: string; answer: string }
   formula?: FormulaContext

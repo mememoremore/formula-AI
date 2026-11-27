@@ -85,7 +85,7 @@ export async function readAccountOverview(db: PrismaClient, ownerId: string) {
   const [formulas, files, tasks, conversations, recentFormulas] = await Promise.all([
     db.formula.count({ where: { ...where, deletedAt: null } }),
     db.storedFile.count({ where: { ...where, status: 'READY' } }),
-    db.recognitionTask.count({ where }),
+    db.recognitionTask.count({ where: { ...where, historyDeletedAt: null } }),
     db.conversation.count({ where }),
     db.formula.findMany({
       where: { ...where, deletedAt: null },

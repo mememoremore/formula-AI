@@ -1,6 +1,8 @@
+import { lockAiAdmission, assertAiAdmission } from './ai-admission'
 import { createHash } from 'node:crypto'
 import type { PgBoss } from 'pg-boss'
 import { Prisma, type PrismaClient } from '../generated/prisma/client'
+import { chatSegments } from '../../shared/math-content'
 import { EXPLANATION_PROMPT_VERSION, EXPLANATION_QUESTION } from '../../shared/explanation'
 import type { ExplanationHistoryPage } from '../../shared/types/tasks'
 import { readVersionContext } from './conversations'
@@ -39,12 +41,27 @@ export async function submitExplanation(
       try {
         return await db.$transaction(
           async (tx) => {
+            await lockAiAdmission(tx)
+            const duplicate = await tx.chatTurn.findUnique({
+              where: {
+                ownerId_requestKey: { ownerId: input.ownerId, requestKey: input.requestKey },
+              },
+            })
+            if (duplicate) {
+              if (
+                duplicate.requestHash !== requestHash ||
+                duplicate.responseKind !== 'FORMULA_EXPLANATION'
+              )
+                throw new WorkspaceError(409, '这个请求编号已用于其他内容。')
+              return duplicate
+            }
             // 与标题触发器相同的Formula→Conversation方向；事务内无外部I/O。
             const rows = await tx.$queryRaw<
               { id: string }[]
             >`SELECT f.id FROM formulas f JOIN formula_versions v ON v."formulaId"=f.id AND v."ownerId"=f."ownerId" WHERE f.id=${input.formulaId}::uuid AND v.id=${input.versionId}::uuid AND f."ownerId"=${input.ownerId}::uuid AND f."deletedAt" IS NULL FOR SHARE OF f`
             if (!rows.length) throw new WorkspaceError(404, '未找到这个公式版本。')
             const context = await readVersionContext(tx, input.ownerId, input.versionId)
+            await assertAiAdmission(tx, input.ownerId)
             const conversation = await tx.conversation.create({
               data: {
                 ownerId: input.ownerId,
@@ -96,6 +113,33 @@ export async function submitExplanation(
     throw new Error('未能提交解释任务。')
   })
 }
+function discussionTitle(question: string | undefined, explanation: Prisma.JsonValue | undefined) {
+  const summary =
+    explanation && typeof explanation === 'object' && !Array.isArray(explanation)
+      ? explanation.summary
+      : undefined
+  const mathSource = /[$\\^{}]|\x60/u
+  const clean = (text: string) => text.replace(/\s+/gu, ' ').trim()
+  const topic = question
+    ? clean(
+        chatSegments(question)
+          .map((part) => (part.kind === 'text' ? part.content : '公式'))
+          .join(''),
+      )
+    : ''
+
+  if (topic && !mathSource.test(topic)) return topic
+  if (typeof summary === 'string') {
+    const sentence = summary
+      .split(/[。！？\n]+/u)
+      .map(clean)
+      .find((text) => text.length >= 4 && text.length <= 36 && !mathSource.test(text))
+
+    if (sentence) return sentence
+  }
+  return '公式讲解'
+}
+
 export async function readExplanationHistory(
   db: PrismaClient,
   ownerId: string,
@@ -142,7 +186,23 @@ export async function readExplanationHistory(
     take: 21,
     include: {
       formulaVersion: { select: { number: true } },
-      turns: { where: { ownerId, responseKind: 'FORMULA_EXPLANATION' }, take: 1 },
+      messages: {
+        where: { ownerId, role: 'USER', turn: { responseKind: 'TEXT' } },
+        orderBy: { position: 'asc' },
+        take: 1,
+        select: { content: true },
+      },
+      turns: {
+        where: { ownerId, responseKind: 'FORMULA_EXPLANATION' },
+        take: 1,
+        include: {
+          messages: {
+            where: { ownerId, role: 'ASSISTANT', status: 'COMPLETED' },
+            take: 1,
+            select: { structuredContent: true },
+          },
+        },
+      },
     },
   })
   const items = rows.slice(0, 20).map((row) => ({
@@ -151,6 +211,8 @@ export async function readExplanationHistory(
     versionNumber: row.formulaVersion!.number,
     isMock: row.turns[0]?.responseIsMock ?? true,
     modelVersion: row.turns[0]?.responseModel ?? null,
+    title: discussionTitle(row.messages[0]?.content, row.turns[0]?.messages[0]?.structuredContent),
+    updatedAt: row.updatedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     status: row.turns[0]?.status ?? 'FAILED',
     errorMessage: row.turns[0]?.errorMessage ?? null,

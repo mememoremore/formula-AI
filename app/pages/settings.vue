@@ -2,7 +2,7 @@
 import { authClient } from '~/utils/auth-client'
 
 definePageMeta({ bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '设置 · Formula AI' })
+useHead({ title: '设置 · 墨析' })
 
 const session = useAccountSession()
 

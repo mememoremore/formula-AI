@@ -5,14 +5,22 @@ export default defineEventHandler((event) =>
   workspaceRequest(event, async () => {
     const user = await requireAccountUser(event)
     const db = getDatabase()
-    const [formulas, favorites, conversations] = await db.$transaction(
+    const [formulas, favorites, conversations, dueReviews] = await db.$transaction(
       [
         db.formula.count({ where: { ownerId: user.id, deletedAt: null } }),
         db.favorite.count({ where: { ownerId: user.id, formula: { deletedAt: null } } }),
         db.conversation.count({ where: { ownerId: user.id } }),
+        db.formulaLearning.count({
+          where: {
+            ownerId: user.id,
+            reviewEnabled: true,
+            nextReviewAt: { lte: new Date() },
+            formula: { ownerId: user.id, deletedAt: null },
+          },
+        }),
       ],
       { isolationLevel: 'RepeatableRead' },
     )
-    return { ownerId: user.id, formulas, favorites, conversations }
+    return { ownerId: user.id, formulas, favorites, conversations, dueReviews }
   }),
 )

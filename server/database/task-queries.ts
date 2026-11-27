@@ -40,6 +40,8 @@ export async function readRecognitionHistory(
         resultState: RecognitionHistoryPage['items'][number]['resultState']
         id: string
         status: RecognitionHistoryPage['items'][number]['status']
+        historyRevision: number
+        historyTitle: string | null
         title: string
         formulaId: string | null
         latex: string | null
@@ -47,7 +49,7 @@ export async function readRecognitionHistory(
         errorMessage: string | null
       }[]
     >(Prisma.sql`
-      SELECT t.id, t.status, COALESCE(f.title, file.name) AS title,
+      SELECT t.id, t.status, t."historyTitle", t."historyRevision", COALESCE(t."historyTitle", f.title, file.name) AS title,
         CASE WHEN t.status <> 'COMPLETED' THEN 'pending' WHEN f.id IS NOT NULL THEN 'available' WHEN EXISTS (SELECT 1 FROM formulas archived WHERE archived."recognitionTaskId"=t.id AND archived."ownerId"=t."ownerId" AND archived."deletedAt" IS NOT NULL) THEN 'deleted' ELSE 'missing' END AS "resultState",
         f.id AS "formulaId", version.latex, t."createdAt", t."errorMessage"
       FROM recognition_tasks t
@@ -58,8 +60,8 @@ export async function readRecognitionHistory(
         WHERE v."formulaId" = f.id AND v."ownerId" = t."ownerId"
         ORDER BY v.number DESC LIMIT 1
       ) version ON true
-      WHERE t."ownerId" = ${ownerId}::uuid
-        AND (position(lower(${query}) in lower(COALESCE(f.title, file.name))) > 0
+      WHERE t."ownerId" = ${ownerId}::uuid AND t."historyDeletedAt" IS NULL
+        AND (position(lower(${query}) in lower(COALESCE(t."historyTitle", f.title, file.name))) > 0
           OR position(lower(${query}) in lower(COALESCE(version.latex, ''))) > 0)
         ${anchor ? Prisma.sql`AND (t."createdAt", t.id) < (${anchor.createdAt}::timestamptz, ${anchor.id}::uuid)` : Prisma.empty}
       ORDER BY t."createdAt" DESC, t.id DESC LIMIT 26
@@ -70,7 +72,7 @@ export async function readRecognitionHistory(
     }
   }
   const tasks = await db.recognitionTask.findMany({
-    where: { ownerId },
+    where: { ownerId, historyDeletedAt: null },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 26,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -91,7 +93,11 @@ export async function readRecognitionHistory(
       resultState: recognitionResultState(task.status, task.formula),
       id: task.id,
       status: task.status,
-      title: task.formula && !task.formula.deletedAt ? task.formula.title : task.inputFile.name,
+      historyTitle: task.historyTitle,
+      historyRevision: task.historyRevision,
+      title:
+        task.historyTitle ??
+        (task.formula && !task.formula.deletedAt ? task.formula.title : task.inputFile.name),
       formulaId: task.formula && !task.formula.deletedAt ? task.formula.id : null,
       latex:
         task.formula && !task.formula.deletedAt ? (task.formula.versions[0]?.latex ?? null) : null,

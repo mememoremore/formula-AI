@@ -150,18 +150,24 @@ export async function reconcileExpiredLeases(
   }
   return { reviewed, releasedBytes: 0 }
 }
-/** apply 只允许经校验的隔离测试或显式授权的当前桶图片清理；GET不清理。 */
+/** apply仅允许隔离测试或当前桶已授权图片/已登记DOCX导入清理；GET不清理。 */
 export async function cleanupFile(
   db: PrismaClient,
   store: PrivateObjectStore,
   fileId: string,
-  options: { apply?: boolean; verifiedTestBucket?: string; managedImageBucket?: string } = {},
+  options: {
+    apply?: boolean
+    verifiedTestBucket?: string
+    managedImageBucket?: string
+    managedDocumentBucket?: string
+  } = {},
 ) {
   if (
     options.apply &&
     (options.verifiedTestBucket !== store.bucket ||
       !/^formula-test-[a-f0-9]{12}$/.test(store.bucket)) &&
-    options.managedImageBucket !== store.bucket
+    options.managedImageBucket !== store.bucket &&
+    options.managedDocumentBucket !== store.bucket
   )
     throw new Error('Cleanup apply requires verified isolated test storage')
   if (!store.head) throw new Error('Object HEAD required before cleanup')
@@ -172,6 +178,14 @@ export async function cleanupFile(
     (options.managedImageBucket !== store.bucket ||
       file.kind !== 'IMAGE' ||
       file.status === 'PENDING')
+  )
+    return { outcome: 'PROTECTED_FILE_KEEP' }
+  if (
+    options.managedDocumentBucket &&
+    (options.managedDocumentBucket !== store.bucket ||
+      file.kind !== 'DOCX' ||
+      file.status === 'PENDING' ||
+      !isImportedDocument(file))
   )
     return { outcome: 'PROTECTED_FILE_KEEP' }
   const object = await store.head(file.objectKey)
@@ -192,8 +206,12 @@ export async function cleanupFile(
       (leases.length && current.status !== 'DELETING')
     )
       return 'LEASE_REVIEW_KEEP'
-    if (options.managedImageBucket) {
-      if (current.kind !== 'IMAGE' || current.status === 'PENDING') return 'PROTECTED_FILE_KEEP'
+    if (options.managedImageBucket || options.managedDocumentBucket) {
+      if (
+        (options.managedImageBucket ? current.kind !== 'IMAGE' : !isImportedDocument(current)) ||
+        current.status === 'PENDING'
+      )
+        return 'PROTECTED_FILE_KEEP'
       if (current.status === 'DELETING') {
         const claimed = await tx.storageCleanupAudit.count({
           where: {
@@ -242,4 +260,17 @@ export async function cleanupFile(
     ).catch(() => {})
     return { outcome: 'REVIEW_REQUIRED' }
   }
+}
+
+export function isImportedDocument(
+  file: Pick<StoredFile, 'kind' | 'ownerId' | 'objectKey' | 'uploadKey' | 'contentHash'>,
+) {
+  return (
+    file.kind === 'DOCX' &&
+    !!file.uploadKey &&
+    !!file.contentHash &&
+    new RegExp('^' + file.ownerId + '/documents/imports/[a-f0-9-]+/[a-f0-9-]+\\.docx$').test(
+      file.objectKey,
+    )
+  )
 }

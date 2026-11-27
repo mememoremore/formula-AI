@@ -27,13 +27,18 @@ export function pandocExecutable() {
   const portable = resolve('.tools/pandoc-3.12.1/pandoc-3.12.1/pandoc.exe')
   return existsSync(portable) ? portable : 'pandoc'
 }
-async function pandoc(args: string[], input: string): Promise<Buffer> {
+export async function pandoc(args: string[], input: string, signal?: AbortSignal): Promise<Buffer> {
+  signal?.throwIfAborted()
   return new Promise((resolveOutput, reject) => {
     const child = execFile(
       pandocExecutable(),
       args,
-      { encoding: 'buffer', maxBuffer: 5 * 1024 * 1024, timeout: 20000, windowsHide: true },
+      { encoding: 'buffer', maxBuffer: 5 * 1024 * 1024, timeout: 20000, windowsHide: true, signal },
       (error, stdout) => {
+        if (signal?.aborted) {
+          reject(signal.reason)
+          return
+        }
         if (error) {
           if (error.killed) {
             reject(new DocumentConversionError('文档转换超时，请稍后重试。', false))
@@ -56,7 +61,7 @@ async function pandoc(args: string[], input: string): Promise<Buffer> {
   })
 }
 let apiVersion: Promise<number[]> | undefined
-async function readApiVersion() {
+export async function readApiVersion() {
   apiVersion ??= pandoc(['--from=markdown', '--to=json', '--sandbox'], '')
     .then(
       (data) =>

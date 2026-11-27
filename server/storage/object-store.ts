@@ -18,7 +18,7 @@ export interface StorageConfiguration {
 export interface PrivateObjectStore {
   bucket: string
   put(key: string, data: Buffer, contentType: string): Promise<void>
-  get(key: string): Promise<Buffer>
+  get(key: string, signal?: AbortSignal): Promise<Buffer>
   remove(key: string): Promise<void>
   check(): Promise<void>
   head?(key: string): Promise<{ size: number; modifiedAt: Date } | null>
@@ -97,10 +97,27 @@ export function createObjectStore(config: StorageConfiguration): PrivateObjectSt
         }),
       )
     },
-    async get(key) {
-      const result = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }))
-      if (!result.Body) throw new Error('存储对象没有内容。')
-      return Buffer.from(await result.Body.transformToByteArray())
+    async get(key, signal) {
+      signal?.throwIfAborted()
+      const result = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
+        abortSignal: signal,
+      })
+      const body = result.Body
+      if (!body) throw new Error('存储对象没有内容。')
+      const abort = () => {
+        if ('destroy' in body && typeof body.destroy === 'function')
+          body.destroy(new Error('对象读取已取消。'))
+      }
+      signal?.addEventListener('abort', abort, { once: true })
+      try {
+        const content = body.transformToByteArray()
+        if (signal?.aborted) abort()
+        const bytes = await content
+        signal?.throwIfAborted()
+        return Buffer.from(bytes)
+      } finally {
+        signal?.removeEventListener('abort', abort)
+      }
     },
     async remove(key) {
       await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }))

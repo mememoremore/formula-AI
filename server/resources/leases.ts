@@ -7,7 +7,12 @@ import type {
   ResourcePurpose,
 } from '../generated/prisma/client'
 import { WorkspaceError } from '../services/workspace-error'
-import { resourcePolicy, ResourceLimitError, type ResourcePolicy } from './policy'
+import {
+  resourcePolicy,
+  ResourceLimitError,
+  MAX_DOCUMENT_WRITES,
+  type ResourcePolicy,
+} from './policy'
 export type ResourceTransaction = Prisma.TransactionClient
 /** 所有资源写入固定全局→账号→文件顺序；不持锁调用 S3、Sharp 或模型。 */
 export async function lockResources(tx: ResourceTransaction, ownerId: string) {
@@ -83,21 +88,60 @@ export async function reserveResource(
       },
     })
     if (duplicate) throw new WorkspaceError(409, '该请求仍在处理中或等待核对，请勿重复提交。')
+    if (input.purpose === 'DOCX_WRITE') {
+      const active = await tx.resourceLease.count({
+        where: { purpose: 'DOCX_WRITE', status: { not: 'RELEASED' } },
+      })
+      if (active >= MAX_DOCUMENT_WRITES)
+        throw new ResourceLimitError('DOCUMENT_BUSY', 429, '文档转换资源繁忙，请等待已有任务完成。')
+    }
     if (input.purpose !== 'DOCX_WRITE') {
       const where = {
         status: { not: 'RELEASED' as const },
-        purpose: { in: ['IMAGE_UPLOAD', 'AVATAR_UPLOAD'] as ResourcePurpose[] },
+        purpose: {
+          in: [
+            'IMAGE_UPLOAD',
+            'AVATAR_UPLOAD',
+            'IMAGE_CROP',
+            'REGION_DETECT',
+            'DOCX_IMPORT',
+            'FORMULA_RENDER',
+          ] as ResourcePurpose[],
+        },
       }
       const total = await tx.resourceLease.count({ where })
       const owner = await tx.resourceLease.count({ where: { ...where, ownerId: input.ownerId } })
       if (total >= policy.globalUploads || owner >= policy.ownerUploads)
         throw new ResourceLimitError('UPLOAD_BUSY', 429, '图片处理繁忙，请稍后安全重试。')
-      if (input.countsTowardRate !== false) {
+      if (input.purpose === 'REGION_DETECT') {
+        const recent = await tx.resourceLease.count({
+          where: {
+            ownerId: input.ownerId,
+            purpose: 'REGION_DETECT',
+            countsTowardRate: true,
+            createdAt: { gte: new Date(Date.now() - 60000) },
+          },
+        })
+        if (recent >= policy.uploadsPerMinute)
+          throw new ResourceLimitError('DETECTION_RATE', 429, '区域检测过于频繁，请一分钟后重试。')
+      }
+      if (
+        input.purpose !== 'IMAGE_CROP' &&
+        input.purpose !== 'REGION_DETECT' &&
+        input.countsTowardRate !== false
+      ) {
         const recent = await tx.resourceLease.count({
           where: {
             ownerId: input.ownerId,
             countsTowardRate: true,
-            purpose: where.purpose,
+            purpose: {
+              in: [
+                'IMAGE_UPLOAD',
+                'AVATAR_UPLOAD',
+                'DOCX_IMPORT',
+                'FORMULA_RENDER',
+              ] as ResourcePurpose[],
+            },
             createdAt: { gte: new Date(Date.now() - 60000) },
           },
         })
@@ -111,7 +155,7 @@ export async function reserveResource(
         ownerId: input.ownerId,
         purpose: input.purpose,
         requestKey: input.requestKey,
-        countsTowardRate: input.countsTowardRate,
+        countsTowardRate: input.purpose === 'IMAGE_CROP' ? false : input.countsTowardRate,
         reservedBytes: BigInt(input.bytes),
         executionToken: randomUUID(),
         expiresAt: new Date(Date.now() + policy.leaseSeconds * 1000),

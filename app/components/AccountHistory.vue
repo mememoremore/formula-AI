@@ -10,6 +10,7 @@ const {
   more,
   reload,
 } = useAccountHistory(props.ownerId, props.query)
+const visibleItems = computed(() => items.value.filter((item) => item.resultState !== 'deleted'))
 const { error, status } = request
 const cursor = computed(() => request.data.value?.nextCursor ?? null)
 const labels = { QUEUED: '排队中', PROCESSING: '识别中', COMPLETED: '已完成', FAILED: '识别失败' }
@@ -28,7 +29,7 @@ await request
       <AppIcon name="rotate" :size="17" />
     </button>
   </div>
-  <div v-if="status === 'pending' && !items.length" class="card status-panel" role="status">
+  <div v-if="status === 'pending' && !visibleItems.length" class="card status-panel" role="status">
     正在读取识别记录…
   </div>
   <div v-if="error" class="status-panel card" role="alert">
@@ -37,9 +38,16 @@ await request
       重新加载
     </button>
   </div>
-  <LibraryGrid v-if="items.length">
+  <HistoryManagement
+    v-if="visibleItems.length"
+    :owner-id="ownerId"
+    kind="recognition"
+    :items="visibleItems"
+    @refresh="reload"
+  />
+  <LibraryGrid v-if="visibleItems.length">
     <NuxtLink
-      v-for="item in items"
+      v-for="item in visibleItems"
       :key="item.id"
       :to="
         item.formulaId && item.status === 'COMPLETED'
@@ -73,7 +81,7 @@ await request
     {{ loading ? '正在加载…' : '加载更多' }}
   </button>
   <EmptyState
-    v-if="!items.length && !error && status !== 'pending'"
+    v-if="!visibleItems.length && !cursor && !error && status !== 'pending'"
     :title="query ? '没有找到匹配的识别记录' : '等待第一张公式图片'"
     :description="query ? '试试其他关键词。' : '识别中的任务、完成结果与失败记录都会留在这里。'"
     :action-label="query ? undefined : '上传公式图片'"

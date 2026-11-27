@@ -11,6 +11,9 @@ type Operation =
   | 'recognition'
   | 'chat'
   | 'export'
+  | 'learning'
+  | 'recommendation'
+  | 'document'
   | 'orphan-cleanup'
   | 'lease-recovery'
   | 'task-recovery'
@@ -65,6 +68,9 @@ const operations = new Set([
   'recognition',
   'chat',
   'export',
+  'learning',
+  'recommendation',
+  'document',
   'orphan-cleanup',
   'lease-recovery',
   'task-recovery',
@@ -86,6 +92,7 @@ const codes = new Set([
   'STORAGE_CAPACITY',
   'UPLOAD_BUSY',
   'UPLOAD_RATE',
+  'DETECTION_RATE',
   'RECOGNITION_BUSY',
   'NOT_FOUND',
   'VERSION_CONFLICT',

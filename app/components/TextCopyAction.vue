@@ -4,6 +4,8 @@ const props = defineProps<{
   label: string
   ariaLabel?: string
   successMessage?: string
+  iconOnly?: boolean
+  share?: boolean
 }>()
 const { showToast } = useToast()
 const busy = ref(false),
@@ -23,7 +25,7 @@ onScopeDispose(() => {
   generation++
 })
 
-async function copy() {
+async function activate() {
   if (busy.value) return
 
   const current = ++generation,
@@ -31,6 +33,16 @@ async function copy() {
 
   busy.value = true
   try {
+    if (props.share && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ text })
+        if (current === generation) fallback.value = null
+        return
+      } catch (error) {
+        if (current !== generation || (error instanceof Error && error.name === 'AbortError'))
+          return
+      }
+    }
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
     await navigator.clipboard.writeText(text)
     if (current !== generation) return
@@ -55,12 +67,14 @@ function select() {
     <button
       type="button"
       class="text-button"
+      :class="{ 'icon-only': iconOnly }"
+      :title="iconOnly ? ariaLabel || label : undefined"
       :aria-label="ariaLabel || label"
       :disabled="busy"
-      @click="copy"
+      @click="activate"
     >
-      <AppIcon name="copy" :size="15" />
-      {{ busy ? '正在复制…' : label }}
+      <AppIcon :name="share ? 'share' : 'copy'" :size="iconOnly ? 17 : 15" />
+      <span v-if="!iconOnly">{{ busy ? '正在复制…' : label }}</span>
     </button>
     <div v-if="fallback !== null" class="copy-fallback">
       <p role="status" class="info-note">自动复制失败。请选择以下内容，使用系统的复制操作。</p>
@@ -79,6 +93,24 @@ function select() {
 .text-copy-action,
 .copy-fallback {
   min-width: 0;
+}
+.icon-only {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--color-primary);
+}
+.icon-only::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
 }
 .copy-fallback {
   margin-block: 8px;

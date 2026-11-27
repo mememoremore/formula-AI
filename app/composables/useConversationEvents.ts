@@ -1,3 +1,4 @@
+import { chatDeltaSchema, type ChatDelta } from '#shared/chat-live'
 import type { SavedConversation } from '#shared/types/tasks'
 import { parseConversationSnapshot, activeChatTurn } from '~/utils/chat-state'
 
@@ -6,6 +7,7 @@ export function useConversationEvents(
   id: string,
   onSnapshot: (value: SavedConversation) => SavedConversation,
   onForbidden: () => void,
+  onDelta: (value: ChatDelta) => void,
 ) {
   const connected = ref(false),
     feedback = ref('')
@@ -35,7 +37,7 @@ export function useConversationEvents(
     if (source || timer) return
 
     const current = new EventSource(
-      `/api/account/conversations/${encodeURIComponent(id)}/events?protocol=2`,
+      `/api/account/conversations/${encodeURIComponent(id)}/events?protocol=2&live=1`,
     )
 
     source = current
@@ -82,6 +84,19 @@ export function useConversationEvents(
         if (!activeChatTurn(value.currentTurn)) close()
       } catch {
         fail()
+      }
+    })
+    current.addEventListener('text-delta', (event) => {
+      if (source !== current || disposed) return
+      try {
+        const result = chatDeltaSchema.safeParse(JSON.parse((event as MessageEvent<string>).data))
+
+        if (result.success && result.data.turnId === turnId) {
+          arm()
+          onDelta(result.data)
+        }
+      } catch {
+        // The next authoritative snapshot covers a malformed or missed delta.
       }
     })
     current.addEventListener('stream-error', (event) => {

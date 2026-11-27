@@ -18,6 +18,7 @@ for (const width of [320, 390, 430, 1440])
 
     await visit(page, '/upload?space=demo')
     await expect(page).toHaveURL((url) => url.pathname === '/login')
+    await expect(page).toHaveTitle('登录 · 墨析')
     await expect(page.getByText('本机演示', { exact: true })).toHaveCount(0)
 
     const email = 'account-only-' + randomUUID() + '@formula.test'
@@ -62,5 +63,7 @@ for (const width of [320, 390, 430, 1440])
     await expect(page.getByPlaceholder('输入你的问题…')).toBeVisible()
     await visit(page, '/result/retired-formula')
     await expect(page).toHaveURL((url) => url.pathname === '/library')
+    await expect(page.getByRole('link', { name: '墨析首页', exact: true })).toHaveText('墨析')
+    await expect(page).toHaveTitle('我的公式库 · 墨析')
     expect(anonymousCalls).toEqual([])
   })

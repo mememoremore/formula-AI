@@ -5,7 +5,13 @@ export const queues = {
   recognition: 'formula-recognition',
   chat: 'formula-chat',
   export: 'formula-export',
+  learning: 'formula-learning-questions',
+  recommendation: 'formula-recommendation',
+  document: 'formula-document-export',
 } as const
+export const batchQueue = 'formula-recognition-batch'
+export const installedQueues = [...Object.values(queues), batchQueue]
+
 export interface JobPayload {
   taskId: string
   ownerId: string
@@ -39,7 +45,7 @@ export function createQueueClient(
   return boss
 }
 export async function installQueues(boss: PgBoss) {
-  for (const name of Object.values(queues))
+  for (const name of installedQueues)
     await boss.createQueue(name, {
       retryLimit: 2,
       retryDelay: 2,

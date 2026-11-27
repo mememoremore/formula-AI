@@ -13,6 +13,7 @@ export interface CategoryCollection {
   uncategorizedCount: number
 }
 export interface FormulaLibraryItem extends FormulaHistoryItem {
+  updatedAt?: string
   imageId?: string | null
   category: FormulaCategory | null
   favorite: boolean

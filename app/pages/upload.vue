@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ bottomNav: false, middleware: 'auth', contentWidth: 'reading' })
-useHead({ title: '公式识别 · Formula AI' })
+useHead({ title: '公式识别 · 墨析' })
 
 const route = useRoute()
 const fileInput = ref<HTMLInputElement>()
@@ -77,7 +77,7 @@ onScopeDispose(() => {
 })
 </script>
 <template>
-  <PageHeader title="公式识别" back-to="/" />
+  <PageHeader title="公式识别" back-to="/" class="upload-header" />
   <FormulaImageCropper
     v-if="cropping && originalFile"
     :file="originalFile"
@@ -244,6 +244,9 @@ onScopeDispose(() => {
   <div class="mobile-action-spacer" aria-hidden="true" />
 </template>
 <style scoped>
+.upload-header.page-header {
+  margin-bottom: 12px;
+}
 .upload-intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 82px;

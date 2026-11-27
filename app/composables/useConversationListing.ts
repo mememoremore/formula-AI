@@ -92,5 +92,16 @@ export function useConversationListing(ownerId: string) {
     }
   }
 
-  return { request, query, items, cursor, loading, feedback, more }
+  function remove(ids: readonly string[]) {
+    cancel()
+    if (current.value)
+      request.data.value = {
+        ...current.value,
+        items: items.value.filter((item) => !ids.includes(item.id)),
+        nextCursor: null,
+      }
+    void request.refresh()
+  }
+
+  return { request, query, items, cursor, loading, feedback, more, remove }
 }

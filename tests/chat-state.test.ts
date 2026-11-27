@@ -1,3 +1,4 @@
+import { appendChatDelta } from '../shared/chat-live'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
@@ -129,4 +130,13 @@ test('重新生成仅取最新失败轮次原问题，保留片段并拒绝完�
   value.purpose = 'CHAT'
   value.messages.pop()
   assert.equal(failedChatQuestion(value), null)
+})
+
+test('实时片段只追加已知连续文本，快照补齐缺口后可继续', () => {
+  const delta = { turnId: 'turn', attempt: 1, offset: 2, text: '公式' }
+  assert.equal(appendChatDelta('这', delta), undefined)
+  assert.equal(appendChatDelta('这个', delta), '这个公式')
+  assert.equal(appendChatDelta('这个公', delta), '这个公式')
+  assert.equal(appendChatDelta('这个公式', delta), '这个公式')
+  assert.equal(appendChatDelta('这个答', delta), undefined)
 })

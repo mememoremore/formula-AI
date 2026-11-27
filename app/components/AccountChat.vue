@@ -7,7 +7,7 @@ const chat = useAccountChat(props.conversationId, props.ownerId)
 const { data: conversation, error, status } = chat.request
 const { busy, feedback, stopping, streamFeedback, generating, submitting, pendingIntent } = chat
 const { recoveryReady, recoveryWarning } = chat
-const refresh = chat.refresh
+const { refresh, streamedText } = chat
 const layout = computed(() =>
   conversation.value ? explanationLayout(conversation.value) : { question: null, messages: [] },
 )
@@ -42,7 +42,7 @@ watch(
 
 const { following, bottom } = useChatReading([
   () => conversation.value?.messages.length,
-  () => turn.value?.partialContent,
+  streamedText,
 ])
 
 async function submit() {
@@ -67,7 +67,7 @@ await chat.request
             :latex="conversation.context.latex"
             :display="false"
           />
-          <AppIcon name="chevron" :size="14" />
+          <AppIcon class="context-chevron" name="chevron" :size="14" />
         </summary>
         <MathFormula :latex="conversation.context.latex" />
       </details>
@@ -80,40 +80,28 @@ await chat.request
       >
         <p>{{ layout.question }}</p>
       </article>
-      <section v-if="conversation.purpose === 'EXPLANATION'" class="card explanation-base">
+      <section v-if="conversation.purpose === 'EXPLANATION'" class="explanation-base">
         <template v-if="conversation.baseExplanation">
-          <h2>AI 结构化解释</h2>
           <p v-if="conversation.baseExplanation.isMock" class="info-note">模拟解释</p>
-          <TextCopyAction
-            :text="explanationCopyText(conversation.baseExplanation.structured)"
-            label="复制完整解释"
-          />
           <FormulaExplanationContent :value="conversation.baseExplanation.structured" />
+          <div class="answer-actions">
+            <TextCopyAction
+              :text="explanationCopyText(conversation.baseExplanation.structured)"
+              label="复制完整解释"
+              icon-only
+            />
+            <TextCopyAction
+              :text="explanationCopyText(conversation.baseExplanation.structured)"
+              label="转发解释"
+              icon-only
+              share
+              success-message="已复制解释，可粘贴转发。"
+            />
+          </div>
         </template>
         <p v-else role="status">
-          {{ busy ? '正在生成解释…' : '这次解释未完成，可返回重新生成。' }}
+          {{ busy ? '正在生成解释…' : '这次解释未完成，可在公式详情重新发起。' }}
         </p>
-        <nav v-if="conversation.context" class="explanation-navigation" aria-label="解释操作">
-          <NuxtLink
-            :to="{
-              path: '/formulas/' + conversation.context.formulaId,
-              hash: '#explanation-create',
-            }"
-            class="text-button"
-          >
-            重新生成
-          </NuxtLink>
-          <NuxtLink
-            v-if="conversation.context"
-            :to="{
-              path: '/formulas/' + conversation.context.formulaId,
-              hash: '#explanation-history',
-            }"
-            class="text-button"
-          >
-            查看历史
-          </NuxtLink>
-        </nav>
       </section>
       <p v-if="!conversation.messages.length" class="info-note section">
         从符号含义、推导过程或使用条件开始提问。
@@ -135,25 +123,34 @@ await chat.request
               <span v-if="message.status === 'FAILED'">· 回答未完成</span>
             </div>
             <ChatMessageContent :content="message.content" />
-            <TextCopyAction
-              class="copy-answer"
-              :text="message.content"
-              label="复制"
-              aria-label="复制回答"
-              success-message="回答已复制。"
-            />
+            <div class="answer-actions">
+              <TextCopyAction
+                :text="message.content"
+                label="复制"
+                aria-label="复制回答"
+                success-message="回答已复制。"
+                icon-only
+              />
+              <TextCopyAction
+                :text="message.content"
+                label="转发回答"
+                success-message="已复制回答，可粘贴转发。"
+                icon-only
+                share
+              />
+            </div>
           </template>
           <p v-else>{{ message.content }}</p>
         </article>
         <article
-          v-if="turn?.status === 'PROCESSING' && turn.partialContent"
+          v-if="turn?.status === 'PROCESSING' && streamedText"
           class="chat-message assistant streaming"
         >
           <div class="message-source">
             <AppIcon name="sparkles" :size="14" />
             <span>{{ turn.isMock ? '模拟回答' : 'AI' }} · 生成中</span>
           </div>
-          <ChatMessageContent :content="turn.partialContent" />
+          <ChatMessageContent :content="streamedText" />
         </article>
       </div>
       <p v-if="busy && !error" class="stream-status" role="status">
@@ -234,33 +231,25 @@ await chat.request
   min-height: 44px;
   margin-top: 4px;
 }
-.explanation-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 20px;
-  row-gap: 8px;
-  margin-top: 12px;
-}
 .explanation-base {
   padding: 20px;
   margin: 20px 0;
   min-width: 0;
-}
-.explanation-base h2 {
-  font-size: 19px;
-  margin-bottom: 10px;
 }
 .account-chat {
   min-width: 0;
   padding-bottom: max(0px, calc(var(--chat-composer-height, 70px) - 16px));
 }
 .chat-header {
+  --header-inset-left: max(var(--page-padding), var(--safe-area-left));
+  --header-inset-right: max(var(--page-padding), var(--safe-area-right));
   position: sticky;
   top: 0;
   z-index: 20;
   margin-top: calc(-28px - var(--safe-area-top));
-  padding-top: calc(28px + var(--safe-area-top));
-  padding-bottom: 8px;
+  margin-left: calc(-1 * var(--header-inset-left));
+  margin-right: calc(-1 * var(--header-inset-right));
+  padding: calc(28px + var(--safe-area-top)) var(--header-inset-right) 8px var(--header-inset-left);
   background: var(--color-background);
 }
 .chat-header :deep(.page-header) {
@@ -319,8 +308,22 @@ summary::-webkit-details-marker {
   overflow-wrap: anywhere;
 }
 .chat-message.assistant {
-  padding: 0 2px;
-  background: transparent;
+  padding: 12px 2px;
+}
+.explanation-base,
+.chat-message.assistant {
+  position: relative;
+  isolation: isolate;
+}
+.explanation-base::before,
+.chat-message.assistant::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: #ffffffb8;
 }
 .message-source {
   display: flex;
@@ -333,11 +336,15 @@ summary::-webkit-details-marker {
 .message-source svg {
   color: #8a72d0;
 }
-.copy-answer {
-  color: #9b91ad;
-  min-height: 44px;
-  font-size: 11px;
-  margin-top: 9px;
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+}
+.answer-actions > :has(.copy-fallback) {
+  flex-basis: 100%;
 }
 .stream-status {
   display: flex;
@@ -399,7 +406,11 @@ summary::-webkit-details-marker {
 .chat-context[open] .context-summary {
   display: none;
 }
-.chat-context[open] summary > .app-icon:last-child {
+.context-chevron {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+.chat-context[open] .context-chevron {
   transform: rotate(90deg);
 }
 .chat-context {

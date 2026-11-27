@@ -18,7 +18,7 @@ function back(event: MouseEvent) {
         aria-label="返回上一页"
         @click="back"
       >
-        <AppIcon name="arrowLeft" :size="20" />
+        <AppIcon name="chevronLeft" :size="20" />
       </a>
       <h1>{{ title }}</h1>
       <slot />
@@ -28,7 +28,7 @@ function back(event: MouseEvent) {
 </template>
 <style scoped>
 .page-header {
-  margin-bottom: 28px;
+  margin-bottom: var(--space-4);
 }
 .back-link {
   margin-left: -12px;

@@ -91,3 +91,23 @@ Dockerfile 与生产 Compose 提供 Linux 镜像、固定转换工具、资源�
 服务器部署后仍需核验 HTTPS、公网连通、账号发信、真实模型、DeepSeek、私有下载、故障恢复和备份还原。基础健康探针与本地替身测试不能代替这些检查。
 
 已知运维限制：既有诊断日志中的environment标签仍固定为local，生产排查须结合实际服务器、service和traceID；未将其当作已经区分的环境。当前没有集中接入云端日志或自动备份计划。
+
+## 多公式识别升级
+
+启用多公式前，按[批次升级与资源保留说明](../docs/MULTI_FORMULA_RECOGNITION.md#升级与资源保留)停止旧Worker并部署迁移、引用保护与新调度队列。旧清理进程不能与批次数据并行运行。
+
+多公式检测与失败换图包含增量迁移202611100003_region_inputs_detection：新增资源用途及每次尝试的输入引用并回填。升级前备份数据库、停止旧Worker清理，再按现有迁移入口升级；不要回退启动缺少新引用保护的清理代码。本机草稿保存在浏览器，不随服务器数据库备份。
+
+公式回收站迁移202611100004_formula_recycle新增恢复凭据表和公式更新时间递增触发器，不回填旧墓碑或物理删除数据。备份后通过现有迁移入口升级；10天到期仅结束恢复资格，不释放历史引用文件。详见[公式管理与回收站](../docs/FORMULA_MANAGEMENT.md)。
+
+任务中心202611100005_task_center_indexes仅增加chat_turns账号排序索引，不改变任务状态或Worker流程。大表升级评估索引创建期间写入影响；详见[统一任务中心](../docs/TASK_CENTER.md)。
+
+历史与学习新增202611120001_history_management及202611120002_learning_loop（仅增字段/表/索引/约束，保留旧数据）。上线前备份，停止旧Worker，按现有入口迁移并运行worker:setup，再部署匹配应用与Worker；新增学习问答队列共用CHAT额度及AI准入。不由开发测试自动迁移生产；详见[学习闭环](../docs/LEARNING_LOOP.md)。
+
+## 复制与批量文档升级
+
+新增两项20261113文档迁移与formula-document-export队列；升级前备份、停止旧Worker和清理进程，迁移后运行worker:setup并部署匹配Web/Worker。Docker运行镜像增加fontconfig及fonts-noto-cjk；MathJax动态字体随服务端产物部署，不加载CDN。输入文档和原图被新引用保护，不能回退旧清理代码。限制及兼容性见[复制与文档导出](../docs/COPY_EXPORT.md)。
+
+## 关联与推荐升级
+
+202611130003_formula_intelligence增加关系与推荐任务表、约束和formula-recommendation队列。备份后停旧Worker，沿现有迁移/worker:setup入口升级并部署匹配Web/Worker。新版AI准入还统计推荐任务，不能混跑旧准入代码。没有新增模型依赖，复用当前服务端文本AI配置；图片纠错未接入。见[运行边界](../docs/FORMULA_INTELLIGENCE.md)。

@@ -26,6 +26,12 @@ export type AccountQueryFetch = <T>(
 
 export const formulaQueryKeys = {
   all: ['account-formula-views'] as const,
+  learning: (owner: string | undefined, id: string) =>
+    [...formulaQueryKeys.owner(owner), 'learning', id] as const,
+  learningGeneration: (owner: string | undefined, id: string) =>
+    [...formulaQueryKeys.owner(owner), 'learning-questions', id] as const,
+  review: (owner: string | undefined, scope: 'due' | 'all') =>
+    [...formulaQueryKeys.owner(owner), 'review', scope] as const,
   owner: (owner: string | undefined) => ['account-formula-views', owner ?? null] as const,
   libraries: (owner: string | undefined) => [...formulaQueryKeys.owner(owner), 'library'] as const,
   categories: (owner: string | undefined) =>

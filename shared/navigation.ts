@@ -16,7 +16,7 @@ export function mainTabDestination(
   return target
 }
 const knownPath =
-  /^(?:\/|\/library|\/ai(?:\/new|\/[a-zA-Z0-9-]+)?|\/profile(?:\/edit)?|\/upload|\/settings|\/help|\/feedback|\/about|\/(?:formulas|recognitions|exports|result)\/[a-zA-Z0-9-]+)$/
+  /^(?:\/|\/library|\/knowledge-graph|\/recycle-bin|\/review|\/tasks|\/ai(?:\/new|\/[a-zA-Z0-9-]+)?|\/profile(?:\/edit)?|\/upload|\/settings|\/help|\/feedback|\/about|\/(?:formulas|recognitions|exports|document-exports|result)\/[a-zA-Z0-9-]+)$/
 export function safeReturnPath(value: unknown, fallback = '/profile'): string {
   if (typeof value !== 'string' || value.length > 2048 || /[\\\x00-\x20]/.test(value))
     return fallback
@@ -37,13 +37,26 @@ export function libraryView(value: unknown): LibraryView {
   return value === 'favorites' || value === 'recent' ? value : 'all'
 }
 export function navigationSection(path: string) {
-  if (path === '/library' || /^\/(formulas|recognitions|exports|result)\//.test(path))
+  if (
+    path === '/library' ||
+    path === '/knowledge-graph' ||
+    path === '/recycle-bin' ||
+    path === '/review' ||
+    /^\/(formulas|recognitions|exports|document-exports|result)\//.test(path)
+  )
     return '/library'
   if (path === '/ai' || path.startsWith('/ai/')) return '/ai'
   if (
-    ['/profile', '/profile/edit', '/settings', '/help', '/feedback', '/about', '/login'].includes(
-      path,
-    )
+    [
+      '/tasks',
+      '/profile',
+      '/profile/edit',
+      '/settings',
+      '/help',
+      '/feedback',
+      '/about',
+      '/login',
+    ].includes(path)
   )
     return '/profile'
   return '/'

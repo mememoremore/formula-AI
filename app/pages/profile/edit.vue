@@ -2,7 +2,7 @@
 import type { AccountUser } from '#shared/types/account'
 
 definePageMeta({ middleware: 'auth', bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '编辑资料 · Formula AI' })
+useHead({ title: '编辑资料 · 墨析' })
 
 const session = useAccountSession()
 

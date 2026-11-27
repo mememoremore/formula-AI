@@ -17,6 +17,8 @@
 
 路由文件在 [app/pages](../app/pages)，业务逻辑放入 composables，复用展示放入组件，共享输入和数学规则在 shared。页面要求登录，访客演示组件、存储和公开 API 已删除；旧 /result/:id 链接跳转公式库，旧 space=demo 参数由入口守卫清除，不将演示编号当成账号公式编号。
 
+多图准备页位于 /recognition-batches/multi；单图多公式准备、详情与历史页面位于 /recognition-batches/new、/recognition-batches/:id、/recognition-batches；详见[单图多公式](MULTI_FORMULA_RECOGNITION.md)。
+
 ## 服务端状态与页面状态
 
 [Query 插件](../app/plugins/account-query.ts)为每个 Nuxt 应用实例创建 QueryClient，服务端请求之间不共用全局缓存，使用 SSR dehydration/hydration 衔接首屏。账号范围的查询键包含已确认 owner；查询参数属于键的一部分。
@@ -24,6 +26,8 @@
 远端公式、分类和详情由 TanStack Vue Query 管理读取状态。筛选条件、输入草稿、裁剪弹窗等仍是本地状态，不能把全部交互塞入 Query 缓存。查询和缓存规则集中在 [app/queries](../app/queries)。写操作经业务 mutation 处理，成功后统一失效相关列表、详情和统计，避免页面各自维护重复副本。
 
 请求使用取消信号，搜索与分页防止过期响应覆盖新结果。账号切换、退出、会话异常时先阻断旧 owner 展示，再取消或清理缓存。前端 owner 保护与后端身份校验两者都需要。
+
+批次详情和历史摘要同样由账号范围的Query持有；准备图片、框选区域留在页面，提交回执只保存受控文件ID与坐标。详情拒绝较低revision，后台纯等待不递增可见版本；换号取消旧请求。
 
 ### 缓存归属
 
@@ -33,6 +37,8 @@
 | 首页概览、识别历史、会话列表 | Nuxt 读取与任务轮询             | accountReadKeys 集中命名，通过 useFormulaViewsInvalidation 通知 |
 | 活动对话与任务进度           | 持久化快照、SSE、轮询           | 按会话/轮次版本接收，不因通用缓存刷新创建任务                   |
 | 本地图片、裁剪与输入         | 页面、选图 composable、内存草稿 | 不复制成第二份远端列表缓存                                      |
+
+公式编辑和学习笔记的本机草稿由 useEditorDraft 按账号/公式/表单隔离，记录其正式版本或修订基线。未点击保存不提交后端，返回或刷新时恢复同基线草稿；正式记录变化以新记录替换，退出账号清理本机文本。只在草稿缓存失败或正式保存仍在进行时保留离开保护。
 
 formulaQueryKeys.libraries 与 libraryQueryKind 集中定义列表键的范围和解析，调用方不依赖数组固定下标。Nuxt 与 Query 的失效桥接保留是因为它们管理不同数据，不是重复维护一份公式列表。
 
@@ -65,3 +71,15 @@ LaTeX 通过 KaTeX 渲染，普通文本与公式片段使用统一的数学内�
 - 表单约束：shared/schemas，保留领域专用校验。
 - 交互与回归检查：[测试指南](TESTING.md)。
 - 样式与保存格式：[开发指南](DEVELOPMENT.md)。
+
+多公式准备页的本机草稿使用独立IndexedDB模块，保存Blob和本地交互状态，不进入Vue Query。恢复后重新核对上传，只有用户确认才提交。检测候选与已确认框选分离；失败换图复用批次命令和原键回执恢复。详见[多公式识别](MULTI_FORMULA_RECOGNITION.md)。
+
+公式批量管理的选择与确认属于本地交互状态，回收站列表由Vue Query持有；账号或筛选变化清空选择，全选仅包含已加载项。详见[公式管理与回收站](FORMULA_MANAGEMENT.md)。
+
+任务中心列表由账号/类型/状态范围的Vue Query持有；元数据与停止确认分离，历史多页暂停轮询，卡片身份含kind+id。详见[统一任务中心](TASK_CENTER.md)。
+
+学习区通过learning-queries持有账号/公式隔离的远端资料及生成任务，useFormulaLearning独立保存草稿与预期修订，useLearningGeneration保留未知回执的原请求，useLearningReview管理自评及分页。公式写入失效owner前缀，学习保存失效复习，评分失效对应资料与复习；揭示答案和候选应用属于本地交互。详见[学习闭环](LEARNING_LOOP.md)。
+
+复制通过FormulaCopyAction提供多格式与失败回退。文档确认拆分选择、选项及上传，useDocumentExport与useDocumentImport维护原请求回执，document-queries持有账号隔离的任务查询；本地选择不充当远端缓存。详见[复制与文档导出](COPY_EXPORT.md)。
+
+关联与推荐的远端数据由intelligence-queries按owner/公式/搜索范围持有。查找选择、确认和原生成回执属于本地状态；关联只失效双端关系/候选，新保存公式沿现有统一公式视图失效。生成明确点击，挂载/轮询不调用模型；刷新恢复冻结请求，账号与上下文变化拒绝迟到结果。见[关联与推荐](FORMULA_INTELLIGENCE.md)。

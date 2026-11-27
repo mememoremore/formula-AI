@@ -6,12 +6,19 @@ import type { JobKind } from '../../shared/types/tasks'
 
 export function applyQueueSnapshot(
   m: Metrics,
-  snapshot: Record<JobKind, { queued: number; processing: number }>,
+  snapshot: Partial<Record<JobKind, { queued: number; processing: number }>>,
   now = Date.now() / 1000,
 ) {
-  for (const kind of ['recognition', 'chat', 'export'] as const) {
-    m.queued.set({ kind }, snapshot[kind].queued)
-    m.running.set({ kind }, snapshot[kind].processing)
+  for (const kind of [
+    'recognition',
+    'chat',
+    'export',
+    'learning',
+    'document',
+    'recommendation',
+  ] as const) {
+    m.queued.set({ kind }, snapshot[kind]?.queued ?? 0)
+    m.running.set({ kind }, snapshot[kind]?.processing ?? 0)
   }
   m.snapshotAt.set(now)
   m.snapshotOk.set(1)
@@ -31,10 +38,13 @@ export async function startWorkerMetrics(db: PrismaClient) {
     busy = true
     try {
       const where = { status: { in: ['QUEUED', 'PROCESSING'] as ('QUEUED' | 'PROCESSING')[] } }
-      const [recognition, chat, exported] = await Promise.all([
+      const [recognition, chat, exported, learning, document, recommendation] = await Promise.all([
         db.recognitionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
         db.chatTurn.groupBy({ by: ['status'], where, _count: { _all: true } }),
         db.exportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+        db.learningQuestionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+        db.documentExportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+        db.recommendationTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
       ])
       if (stopped) return
       const counts = (rows: { status: string; _count: { _all: number } }[]) => ({
@@ -45,6 +55,9 @@ export async function startWorkerMetrics(db: PrismaClient) {
         recognition: counts(recognition),
         chat: counts(chat),
         export: counts(exported),
+        learning: counts(learning),
+        document: counts(document),
+        recommendation: counts(recommendation),
       })
     } catch {
       m.snapshotOk.set(0)

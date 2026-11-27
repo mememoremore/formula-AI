@@ -10,6 +10,9 @@ export function readBusinessTask(
   const where = { id, ownerId }
   if (kind === 'recognition') return tx.recognitionTask.findFirst({ where })
   if (kind === 'chat') return tx.chatTurn.findFirst({ where })
+  if (kind === 'learning') return tx.learningQuestionTask.findFirst({ where })
+  if (kind === 'recommendation') return tx.recommendationTask.findFirst({ where })
+  if (kind === 'document') return tx.documentExportTask.findFirst({ where })
   return tx.exportTask.findFirst({ where })
 }
 /** 聊天完成/停止/失败共同使用会话锁，确保ASSISTANT位置和终态互斥。 */
@@ -79,6 +82,10 @@ export async function transitionFailure(
     return (await tx.recognitionTask.updateMany({ where, data: { ...data, errorCode: code } }))
       .count
   if (kind === 'export') return (await tx.exportTask.updateMany({ where, data })).count
+  if (kind === 'learning') return (await tx.learningQuestionTask.updateMany({ where, data })).count
+  if (kind === 'recommendation')
+    return (await tx.recommendationTask.updateMany({ where, data })).count
+  if (kind === 'document') return (await tx.documentExportTask.updateMany({ where, data })).count
   const changed = (await tx.chatTurn.updateMany({ where, data })).count
   if (changed && terminal) await appendFailedAnswer(tx, where.ownerId, where.id, message)
   if (changed) await bumpChatTurn(tx, where.ownerId, where.id)

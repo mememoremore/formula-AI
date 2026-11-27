@@ -17,6 +17,7 @@ from .telemetry import TracingMiddleware, process_metrics
 from .body_limit import BodyLimitMiddleware, BodyTooLarge
 from .engine import FormulaEngine, InvalidImage, InvalidPrediction, decode_image, validate_latex
 from .settings import MAX_IMAGE_BYTES, Settings
+from .region_detection import detect_regions, ALGORITHM_VERSION
 
 logger = logging.getLogger("recognition")
 
@@ -97,6 +98,42 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
             # 不记录请求体、图片或原始依赖错误中的路径与服务配置。
             logger.error("推理失败 request_id=%s type=%s", request_id, type(error).__name__)
             raise HTTPException(status_code=503, detail="识别服务暂时不可用。") from error
+        finally:
+            await image.close()
+
+    @application.post("/detect-regions", dependencies=[Depends(authorize)])
+    async def detect(
+        image: Annotated[UploadFile, File()],
+        x_request_id: Annotated[str | None, Header()] = None,
+    ):
+        request_id = x_request_id or str(uuid4())
+        if not re.fullmatch(r"[a-zA-Z0-9._:-]{1,100}", request_id):
+            raise HTTPException(status_code=422, detail="请求编号格式无效。")
+        try:
+            if image.content_type not in {"image/jpeg", "image/png"}:
+                raise HTTPException(status_code=415, detail="仅支持 JPEG 或 PNG 图片。")
+            content = await image.read(MAX_IMAGE_BYTES + 1)
+            if not content or len(content) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="图片为空或超出10MB限制。")
+
+            def candidates():
+                if not inference_lock.acquire(blocking=False):
+                    raise HTTPException(status_code=503, detail="识别设备忙，请稍后重试。")
+                try:
+                    with decode_image(content, flatten_transparency=True) as decoded:
+                        return {"requestId": request_id, "width": decoded.width, "height": decoded.height,
+                                "regions": detect_regions(decoded), "algorithmVersion": ALGORITHM_VERSION}
+                finally:
+                    inference_lock.release()
+
+            return await run_in_threadpool(candidates)
+        except InvalidImage as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.error("区域检测失败 request_id=%s type=%s", request_id, type(error).__name__)
+            raise HTTPException(status_code=503, detail="区域检测暂时不可用。") from error
         finally:
             await image.close()
 

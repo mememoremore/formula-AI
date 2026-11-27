@@ -1,5 +1,5 @@
 export type JobStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
-export type JobKind = 'recognition' | 'chat' | 'export'
+export type JobKind = 'recognition' | 'chat' | 'export' | 'learning' | 'document' | 'recommendation'
 export interface TaskState {
   id: string
   status: JobStatus
@@ -16,6 +16,8 @@ export interface RecognitionTaskState extends TaskState {
   isMock: boolean
 }
 export interface RecognitionHistoryItem {
+  historyRevision?: number
+  historyTitle?: string | null
   resultState?: import('../recognition-result').RecognitionResultState
   id: string
   status: JobStatus
@@ -73,6 +75,8 @@ export interface BaseExplanation {
 export interface ExplanationHistoryPage {
   items: {
     id: string
+    title: string
+    updatedAt: string
     versionId: string
     versionNumber: number
     isMock: boolean

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '使用帮助 · Formula AI' })
+useHead({ title: '使用帮助 · 墨析' })
 
 const questions = [
   {

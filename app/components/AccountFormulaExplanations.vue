@@ -154,13 +154,12 @@ async function generate() {
   }
 }
 
-const labels = { QUEUED: '排队中', PROCESSING: '生成中', COMPLETED: '解释完成', FAILED: '未完成' }
+const labels = { QUEUED: '排队中', PROCESSING: '生成中', FAILED: '未完成' }
 </script>
 <template>
   <section class="card explanation-entry" aria-label="AI 帮我理解">
     <header>
       <h2 id="explanation-create">AI 帮我理解</h2>
-      <p class="info-note">每次解释或提问使用 1 次 AI 额度。</p>
     </header>
     <div class="explanation-actions">
       <button
@@ -188,14 +187,11 @@ const labels = { QUEUED: '排队中', PROCESSING: '生成中', COMPLETED: '解�
       :open="!!error || route.hash === '#explanation-history' || undefined"
     >
       <summary class="history-heading">
-        <h3 id="explanation-history">
-          解释历史
-          <span v-if="items.length">· {{ items.length }}</span>
-        </h3>
+        <h3 id="explanation-history">讨论记录</h3>
         <AppIcon name="chevron" :size="15" />
       </summary>
-      <p v-if="loading && !items.length" role="status">正在读取历史…</p>
-      <p v-else-if="!items.length && !error" class="info-note">暂无解释记录。</p>
+      <p v-if="loading && !items.length" role="status">正在读取讨论记录…</p>
+      <p v-else-if="!items.length && !error" class="info-note">暂无讨论记录。</p>
       <p v-if="error" class="error-text" role="alert">
         {{ error }}
         <button class="text-button" @click="load()">重新读取历史</button>
@@ -203,11 +199,13 @@ const labels = { QUEUED: '排队中', PROCESSING: '生成中', COMPLETED: '解�
       <ul v-if="items.length" class="explanation-history">
         <li v-for="item in items" :key="item.id">
           <NuxtLink :to="'/ai/' + item.id">
-            <span>
-              {{ labels[item.status] }}
-              <span v-if="item.isMock">· 模拟</span>
-            </span>
-            <small>{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</small>
+            <span class="history-topic">{{ item.title }}</span>
+            <small>
+              <time :datetime="item.updatedAt">
+                {{ new Date(item.updatedAt).toLocaleString('zh-CN') }}
+              </time>
+              <span v-if="item.status !== 'COMPLETED'">· {{ labels[item.status] }}</span>
+            </small>
           </NuxtLink>
         </li>
       </ul>
@@ -222,8 +220,8 @@ const labels = { QUEUED: '排队中', PROCESSING: '生成中', COMPLETED: '解�
   margin-top: 0;
 }
 .explanation-entry {
-  padding: 16px;
-  margin-top: 14px;
+  padding: 14px;
+  margin-top: 12px;
   min-width: 0;
 }
 h2 {
@@ -241,7 +239,7 @@ header p {
   justify-content: space-between;
   gap: 12px;
   align-items: center;
-  margin: 14px 0 0;
+  margin: 6px 0 0;
 }
 label {
   font-size: 13px;
@@ -251,16 +249,25 @@ input {
 }
 .explanation-history {
   list-style: none;
+  margin: 0;
   padding: 0;
 }
 .explanation-history a {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 14px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--color-border);
   min-height: 44px;
   overflow-wrap: anywhere;
+}
+.history-topic {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
 }
 small {
   color: var(--color-text-secondary);
@@ -283,7 +290,7 @@ small {
   font-size: 14px;
 }
 .explanation-records summary {
-  min-height: 44px;
+  min-height: 40px;
   cursor: pointer;
   list-style: none;
   color: var(--color-text-secondary);

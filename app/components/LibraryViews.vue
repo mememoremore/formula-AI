@@ -25,7 +25,6 @@ const options = [
           view: view.id === 'all' ? undefined : view.id,
         },
       }"
-      :class="{ active: libraryView(route.query.view) === view.id }"
       :aria-current="libraryView(route.query.view) === view.id ? 'page' : undefined"
     >
       {{ view.label }}
@@ -44,23 +43,21 @@ const options = [
 <style scoped>
 .library-views {
   display: flex;
-  gap: 8px;
-  margin: 16px 0 10px;
+  margin: 5px 0 8px;
+  border-bottom: 1px solid var(--color-border);
 }
 a {
+  position: relative;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 4px;
   text-align: center;
   display: flex;
   justify-content: center;
   align-items: center;
   flex: 1;
   min-height: 44px;
-  border: 1px solid #eae6f4;
-  border-radius: 24px;
   font-size: 14px;
-  background: #ffffff80;
-  color: var(--color-text);
+  color: var(--color-text-secondary);
 }
 .filter-button {
   display: grid;
@@ -78,10 +75,18 @@ a {
   background: #e9e2ff;
   color: var(--color-primary);
 }
-a.active {
+a[aria-current='page'] {
   color: var(--color-primary);
-  background: #eae5ff;
-  border-color: #eae5ff;
   font-weight: 600;
+}
+a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  width: 22px;
+  height: 3px;
+  margin-inline: auto;
+  border-radius: var(--radius-pill);
+  background: currentColor;
 }
 </style>

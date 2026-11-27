@@ -25,6 +25,10 @@ enum ResourcePurpose {
   IMAGE_UPLOAD
   AVATAR_UPLOAD
   DOCX_WRITE
+  IMAGE_CROP
+  REGION_DETECT
+  DOCX_IMPORT
+  FORMULA_RENDER
 }
 
 enum ResourceLeaseStatus {
@@ -77,18 +81,21 @@ model User {
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 
-  files          StoredFile[]
-  tasks          RecognitionTask[]
-  formulas       Formula[]
-  categories     Category[]
-  favorites      Favorite[]
-  conversations  Conversation[]
-  sessions       AuthSession[]
-  accounts       AuthAccount[]
-  exports        ExportTask[]
-  chatTurns      ChatTurn[]
-  usage          DailyUsage[]
-  resourceLeases ResourceLease[]
+  files              StoredFile[]
+  tasks              RecognitionTask[]
+  formulas           Formula[]
+  categories         Category[]
+  favorites          Favorite[]
+  conversations      Conversation[]
+  sessions           AuthSession[]
+  accounts           AuthAccount[]
+  documentExports    DocumentExportTask[]
+  exports            ExportTask[]
+  chatTurns          ChatTurn[]
+  usage              DailyUsage[]
+  resourceLeases     ResourceLease[]
+  recognitionBatches RecognitionBatch[]
+  knowledgeNodes     KnowledgeNode[]
 
   @@map("users")
 }
@@ -171,10 +178,17 @@ model StoredFile {
   createdAt   DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
 
-  owner   User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  tasks   RecognitionTask[]
-  exports ExportTask[]
-  leases  ResourceLease[]
+  owner              User                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tasks              RecognitionTask[]
+  exports            ExportTask[]
+  documentInputs     DocumentExportTask[]       @relation("DocumentInput")
+  documentOutputs    DocumentExportTask[]       @relation("DocumentOutput")
+  documentImages     DocumentExportItem[]
+  leases             ResourceLease[]
+  recognitionBatches RecognitionBatch[]
+  recognitionRegions RecognitionRegion[]
+  batchImages        RecognitionBatchImage[]
+  regionInputs       RecognitionRegionAttempt[]
 
   @@unique([id, ownerId])
   @@unique([bucket, objectKey])
@@ -225,26 +239,30 @@ model StorageCleanupAudit {
 }
 
 model RecognitionTask {
-  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId        String            @db.Uuid
-  inputFileId    String            @db.Uuid
-  requestKey     String            @db.VarChar(100)
-  requestedTitle String?           @db.VarChar(100)
-  mode           RecognitionMode
-  status         RecognitionStatus @default(QUEUED)
-  attemptCount   Int               @default(0)
-  maxAttempts    Int               @default(3)
-  errorCode      String?           @db.VarChar(100)
-  errorMessage   String?           @db.VarChar(1000)
-  startedAt      DateTime?         @db.Timestamptz(3)
-  finishedAt     DateTime?         @db.Timestamptz(3)
-  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
-  queueJobId     String?           @unique @db.Uuid
+  historyTitle     String?           @db.VarChar(100)
+  historyRevision  Int               @default(0)
+  historyDeletedAt DateTime?         @db.Timestamptz(3)
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String            @db.Uuid
+  inputFileId      String            @db.Uuid
+  requestKey       String            @db.VarChar(100)
+  requestedTitle   String?           @db.VarChar(100)
+  mode             RecognitionMode
+  status           RecognitionStatus @default(QUEUED)
+  attemptCount     Int               @default(0)
+  maxAttempts      Int               @default(3)
+  errorCode        String?           @db.VarChar(100)
+  errorMessage     String?           @db.VarChar(1000)
+  startedAt        DateTime?         @db.Timestamptz(3)
+  finishedAt       DateTime?         @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  queueJobId       String?           @unique @db.Uuid
 
-  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  inputFile StoredFile @relation(fields: [inputFileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
-  formula   Formula?
+  owner         User                      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  inputFile     StoredFile                @relation(fields: [inputFileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  formula       Formula?
+  regionAttempt RecognitionRegionAttempt?
 
   @@unique([id, ownerId])
   @@unique([ownerId, requestKey])
@@ -261,8 +279,9 @@ model Category {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  formulas Formula[]
+  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  formulas       Formula[]
+  knowledgeNodes KnowledgeNode[]
 
   @@unique([id, ownerId])
   @@unique([ownerId, name])
@@ -281,11 +300,21 @@ model Formula {
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
   deletedAt         DateTime? @db.Timestamptz(3)
 
-  owner           User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  category        Category?        @relation(fields: [categoryId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
-  recognitionTask RecognitionTask? @relation(fields: [recognitionTaskId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
-  versions        FormulaVersion[]
-  favorites       Favorite[]
+  owner               User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category            Category?              @relation(fields: [categoryId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  recognitionTask     RecognitionTask?       @relation(fields: [recognitionTaskId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  versions            FormulaVersion[]
+  favorites           Favorite[]
+  recycleEntry        FormulaRecycleEntry?
+  learning            FormulaLearning?
+  learningTasks       LearningQuestionTask[]
+  reviews             FormulaReviewEvent[]
+  leftRelations       FormulaRelation[]      @relation("RelationLeft")
+  rightRelations      FormulaRelation[]      @relation("RelationRight")
+  recommendationTasks RecommendationTask[]
+
+  documentItems  DocumentExportItem[]
+  knowledgeNodes KnowledgeNode[]
 
   @@unique([id, ownerId])
   @@unique([recognitionTaskId, ownerId])
@@ -298,20 +327,27 @@ model Formula {
 }
 
 model FormulaVersion {
-  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  formulaId    String        @db.Uuid
-  ownerId      String        @db.Uuid
-  number       Int
-  latex        String        @db.Text
-  origin       VersionOrigin
-  modelVersion String?       @db.VarChar(100)
-  isMock       Boolean       @default(false)
-  confidence   Decimal?      @db.Decimal(5, 4)
-  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  learningSnapshots   FormulaLearning[]
+  learningTasks       LearningQuestionTask[]
+  recommendationTasks RecommendationTask[]
+  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  formulaId           String                 @db.Uuid
+  ownerId             String                 @db.Uuid
+  number              Int
+  latex               String                 @db.Text
+  origin              VersionOrigin
+  modelVersion        String?                @db.VarChar(100)
+  isMock              Boolean                @default(false)
+  confidence          Decimal?               @db.Decimal(5, 4)
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
 
   formula       Formula        @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
   conversations Conversation[]
   exports       ExportTask[]
+
+  documentItems          DocumentExportItem[]
+  leftRelationSnapshots  FormulaRelation[]    @relation("RelationLeftSnapshot")
+  rightRelationSnapshots FormulaRelation[]    @relation("RelationRightSnapshot")
 
   @@unique([id, ownerId])
   @@unique([formulaId, number])
@@ -430,6 +466,7 @@ model ChatTurn {
   @@unique([id, ownerId])
   @@unique([ownerId, requestKey])
   @@index([conversationId, ownerId, createdAt])
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("chat_turns")
 }
 
@@ -508,4 +545,364 @@ model ChatCallAttempt {
   @@index([ownerId, createdAt(sort: Desc), id])
   @@index([status, updatedAt, id])
   @@map("chat_call_attempts")
+}
+
+enum RecognitionBatchProcessing {
+  SINGLE
+  MULTIPLE
+}
+
+enum RecognitionBatchStatus {
+  WAITING
+  RUNNING
+  PAUSED
+  FINISHED
+  STOPPING
+  STOPPED
+}
+
+enum RecognitionRegionStatus {
+  WAITING
+  PREPARING
+  ACTIVE
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+model RecognitionBatch {
+  historyTitle     String?                    @db.VarChar(100)
+  historyRevision  Int                        @default(0)
+  historyDeletedAt DateTime?                  @db.Timestamptz(3)
+  id               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String                     @db.Uuid
+  inputFileId      String                     @db.Uuid
+  requestKey       String                     @db.VarChar(100)
+  requestHash      String                     @db.Char(64)
+  mode             RecognitionMode
+  status           RecognitionBatchStatus     @default(WAITING)
+  revision         Int                        @default(0)
+  queueJobId       String?                    @unique @db.Uuid
+  nextRunAt        DateTime                   @default(now()) @db.Timestamptz(3)
+  busySince        DateTime?                  @db.Timestamptz(3)
+  blockedCode      String?                    @db.VarChar(100)
+  stopRequestedAt  DateTime?                  @db.Timestamptz(3)
+  resumeKey        String?                    @db.VarChar(100)
+  resumeHash       String?                    @db.Char(64)
+  createdAt        DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                   @updatedAt @db.Timestamptz(3)
+  owner            User                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  inputFile        StoredFile                 @relation(fields: [inputFileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  regions          RecognitionRegion[]
+  images           RecognitionBatchImage[]
+  processing       RecognitionBatchProcessing @default(MULTIPLE)
+
+  @@unique([id, ownerId])
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, nextRunAt, id])
+  @@index([inputFileId, ownerId])
+  @@map("recognition_batches")
+}
+
+model RecognitionRegion {
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String                     @db.Uuid
+  batchId        String                     @db.Uuid
+  imageId        String                     @db.Uuid
+  position       Int
+  x              Int
+  y              Int
+  width          Int
+  height         Int
+  cropFileId     String?                    @db.Uuid
+  currentAttempt Int                        @default(1)
+  status         RecognitionRegionStatus    @default(WAITING)
+  errorCode      String?                    @db.VarChar(100)
+  errorMessage   String?                    @db.VarChar(1000)
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                   @updatedAt @db.Timestamptz(3)
+  batch          RecognitionBatch           @relation(fields: [batchId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  cropFile       StoredFile?                @relation(fields: [cropFileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  attempts       RecognitionRegionAttempt[]
+  image          RecognitionBatchImage      @relation(fields: [imageId, batchId, ownerId], references: [id, batchId, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([id, ownerId])
+  @@unique([batchId, position])
+  @@index([batchId, status, position])
+  @@index([cropFileId, ownerId])
+  @@index([imageId, batchId, ownerId])
+  @@map("recognition_regions")
+}
+
+model RecognitionRegionAttempt {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId           String            @db.Uuid
+  regionId          String            @db.Uuid
+  number            Int
+  requestKey        String            @db.VarChar(100)
+  requestHash       String            @db.Char(64)
+  recognitionTaskId String?           @unique @db.Uuid
+  inputFileId       String?           @db.Uuid
+  replaced          Boolean           @default(false)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  region            RecognitionRegion @relation(fields: [regionId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  recognitionTask   RecognitionTask?  @relation(fields: [recognitionTaskId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  inputFile         StoredFile?       @relation(fields: [inputFileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([regionId, number])
+  @@unique([ownerId, requestKey])
+  @@unique([recognitionTaskId, ownerId])
+  @@index([inputFileId, ownerId])
+  @@map("recognition_region_attempts")
+}
+
+model RecognitionBatchImage {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String              @db.Uuid
+  batchId   String              @db.Uuid
+  fileId    String              @db.Uuid
+  position  Int
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  batch     RecognitionBatch    @relation(fields: [batchId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  file      StoredFile          @relation(fields: [fileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  regions   RecognitionRegion[]
+
+  @@unique([id, batchId, ownerId])
+  @@unique([batchId, position])
+  @@unique([batchId, fileId])
+  @@index([fileId, ownerId])
+  @@map("recognition_batch_images")
+}
+
+model FormulaRecycleEntry {
+  formulaId String   @id @db.Uuid
+  ownerId   String   @db.Uuid
+  deletedAt DateTime @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  formula   Formula  @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([formulaId, ownerId])
+  @@index([ownerId, deletedAt(sort: Desc), formulaId(sort: Desc)])
+  @@index([expiresAt])
+  @@map("formula_recycle_entries")
+}
+
+model FormulaLearning {
+  formulaId      String         @id @db.Uuid
+  ownerId        String         @db.Uuid
+  versionId      String         @db.Uuid
+  revision       Int            @default(1)
+  notes          String         @default("") @db.VarChar(6000)
+  conditions     String         @default("") @db.VarChar(2000)
+  mastery        String         @default("unfamiliar") @db.VarChar(16)
+  masteryNotes   String         @default("") @db.VarChar(2000)
+  questions      Json           @default("[]")
+  reviewEnabled  Boolean        @default(false)
+  nextReviewAt   DateTime?      @db.Timestamptz(3)
+  intervalDays   Int            @default(0)
+  lastReviewedAt DateTime?      @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  formula        Formula        @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  version        FormulaVersion @relation(fields: [versionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([formulaId, ownerId])
+  @@index([ownerId, reviewEnabled, nextReviewAt, formulaId])
+  @@map("formula_learning")
+}
+
+model FormulaReviewEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String   @db.Uuid
+  formulaId   String   @db.Uuid
+  requestKey  String   @db.Uuid
+  requestHash String   @db.Char(64)
+  rating      String   @db.VarChar(16)
+  result      Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  formula     Formula  @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([ownerId, requestKey])
+  @@index([formulaId, ownerId, createdAt])
+  @@map("formula_review_events")
+}
+
+model LearningQuestionTask {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String            @db.Uuid
+  formulaId        String            @db.Uuid
+  versionId        String            @db.Uuid
+  learningRevision Int
+  requestKey       String            @db.Uuid
+  requestHash      String            @db.Char(64)
+  input            Json
+  questions        Json              @default("[]")
+  status           RecognitionStatus @default(QUEUED)
+  attemptCount     Int               @default(0)
+  maxAttempts      Int               @default(3)
+  queueJobId       String?           @unique @db.Uuid
+  errorMessage     String?           @db.VarChar(1000)
+  isMock           Boolean           @default(true)
+  modelVersion     String?           @db.VarChar(100)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  startedAt        DateTime?         @db.Timestamptz(3)
+  finishedAt       DateTime?         @db.Timestamptz(3)
+  formula          Formula           @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  version          FormulaVersion    @relation(fields: [versionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([formulaId, ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, id])
+  @@map("learning_question_tasks")
+}
+
+model DocumentExportTask {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String               @db.Uuid
+  requestKey   String               @db.Uuid
+  requestHash  String               @db.Char(64)
+  title        String               @db.VarChar(100)
+  mode         String               @db.VarChar(16)
+  format       String               @db.VarChar(16)
+  snapshot     Json
+  inputDocxId  String?              @db.Uuid
+  fileId       String?              @unique @db.Uuid
+  status       RecognitionStatus    @default(QUEUED)
+  attemptCount Int                  @default(0)
+  maxAttempts  Int                  @default(3)
+  queueJobId   String?              @unique @db.Uuid
+  errorMessage String?              @db.VarChar(1000)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  startedAt    DateTime?            @db.Timestamptz(3)
+  finishedAt   DateTime?            @db.Timestamptz(3)
+  owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  inputDocx    StoredFile?          @relation("DocumentInput", fields: [inputDocxId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  file         StoredFile?          @relation("DocumentOutput", fields: [fileId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  items        DocumentExportItem[]
+
+  @@unique([id, ownerId])
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, id])
+  @@index([inputDocxId])
+  @@map("document_export_tasks")
+}
+
+model DocumentExportItem {
+  taskId    String             @db.Uuid
+  ownerId   String             @db.Uuid
+  position  Int
+  formulaId String             @db.Uuid
+  versionId String             @db.Uuid
+  imageId   String?            @db.Uuid
+  task      DocumentExportTask @relation(fields: [taskId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  formula   Formula            @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  version   FormulaVersion     @relation(fields: [versionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+  image     StoredFile?        @relation(fields: [imageId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@id([taskId, position])
+  @@unique([taskId, formulaId])
+  @@index([formulaId, ownerId])
+  @@index([imageId])
+  @@map("document_export_items")
+}
+
+model FormulaRelation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String   @db.Uuid
+  leftId         String   @db.Uuid
+  rightId        String   @db.Uuid
+  leftVersionId  String   @db.Uuid
+  rightVersionId String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  left           Formula  @relation("RelationLeft", fields: [leftId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict, map: "formula_relations_left_fk")
+  right          Formula  @relation("RelationRight", fields: [rightId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict, map: "formula_relations_right_fk")
+
+  leftVersion  FormulaVersion @relation("RelationLeftSnapshot", fields: [leftVersionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict, map: "formula_relations_left_version_fk")
+  rightVersion FormulaVersion @relation("RelationRightSnapshot", fields: [rightVersionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict, map: "formula_relations_right_version_fk")
+
+  @@unique([leftId, rightId], map: "formula_relations_pair")
+  @@index([ownerId, rightId], map: "formula_relations_owner_right_idx")
+  @@map("formula_relations")
+}
+
+model RecommendationTask {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String            @db.Uuid
+  formulaId        String            @db.Uuid
+  versionId        String            @db.Uuid
+  learningRevision Int
+  requestKey       String            @db.Uuid
+  requestHash      String            @db.Char(64)
+  input            Json
+  items            Json?
+  status           RecognitionStatus @default(QUEUED)
+  attemptCount     Int               @default(0)
+  maxAttempts      Int               @default(3)
+  queueJobId       String?           @unique @db.Uuid
+  errorMessage     String?           @db.VarChar(1000)
+  isMock           Boolean           @default(true)
+  modelVersion     String?           @db.VarChar(100)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  startedAt        DateTime?         @db.Timestamptz(3)
+  finishedAt       DateTime?         @db.Timestamptz(3)
+  formula          Formula           @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict, map: "recommendation_tasks_formula_fk")
+  version          FormulaVersion    @relation(fields: [versionId, ownerId], references: [id, ownerId], onDelete: NoAction, onUpdate: Restrict, map: "recommendation_tasks_version_fk")
+
+  @@unique([ownerId, requestKey], map: "recommendation_tasks_request")
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)], map: "recommendation_tasks_owner_created_idx")
+  @@index([formulaId, ownerId, createdAt(sort: Desc), id(sort: Desc)], map: "recommendation_tasks_formula_created_idx")
+  @@index([status, id], map: "recommendation_tasks_status_idx")
+  @@map("recommendation_tasks")
+}
+
+model KnowledgeNode {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String  @db.Uuid
+  key         String  @db.VarChar(40)
+  formulaId   String? @db.Uuid
+  categoryId  String? @db.Uuid
+  attributes  Json    @default("[]")
+  layoutScope String? @db.VarChar(40)
+  x           Float?
+  y           Float?
+  revision    Int     @default(1)
+
+  owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  formula      Formula?        @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  category     Category?       @relation(fields: [categoryId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  sent         KnowledgeEdge[] @relation("KnowledgeSource")
+  received     KnowledgeEdge[] @relation("KnowledgeTarget")
+
+  @@unique([ownerId, key])
+  @@unique([id, ownerId])
+  @@index([formulaId, ownerId])
+  @@index([categoryId, ownerId])
+  @@map("knowledge_nodes")
+}
+
+model KnowledgeEdge {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String  @db.Uuid
+  sourceId    String  @db.Uuid
+  targetId    String  @db.Uuid
+  pair        String  @db.VarChar(81)
+  name        String  @db.VarChar(80)
+  basis       String  @db.VarChar(2000)
+  direction   String  @db.VarChar(7)
+  attributes  Json    @default("[]")
+  origin      String  @default("manual") @db.VarChar(6)
+  sourceStamp String
+  targetStamp String
+  revision    Int     @default(1)
+  deleted     Boolean @default(false)
+
+  source KnowledgeNode @relation("KnowledgeSource", fields: [sourceId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  target KnowledgeNode @relation("KnowledgeTarget", fields: [targetId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([ownerId, pair])
+  @@index([sourceId, ownerId])
+  @@index([targetId, ownerId])
+  @@map("knowledge_edges")
 }

@@ -64,6 +64,10 @@ test('当前公式编辑、提问与导出无需版本选择 / 390px', async ({ 
   await expect(dialog.getByText('当前公式', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '生成 Word 文档', exact: true }).click()
   await expect(page).toHaveURL(/\/exports\/[0-9a-f-]+$/)
+  await expect(page.getByRole('heading', { name: '导出已完成', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '今日可用次数', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '重新读取任务', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '返回上一页', exact: true })).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '下载 Word', exact: true }).click()
   const file = await download

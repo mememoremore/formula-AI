@@ -69,11 +69,15 @@ try {
       2,
     ),
   )
-  execFileSync(process.execPath, ['--import=tsx', '--test', 'tests/private-config.test.mjs'], {
-    env: { ...env, FORMULA_TEST_BUILD_RECEIPT: receipt },
-    stdio: 'inherit',
-    windowsHide: true,
-  })
+  execFileSync(
+    process.execPath,
+    ['--import=tsx', '--test', 'tests/private-config.test.mjs', 'tests/document-runtime.test.mjs'],
+    {
+      env: { ...env, FORMULA_TEST_BUILD_RECEIPT: receipt },
+      stdio: 'inherit',
+      windowsHide: true,
+    },
+  )
 } catch {
   writeFileSync(receipt, JSON.stringify({ status: 'failed', failedAt: new Date().toISOString() }))
   console.error('隔离构建或产物校验失败；不得将旧产物或跳过结果视为通过')

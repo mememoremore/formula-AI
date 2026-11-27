@@ -37,9 +37,16 @@ export function resourcePolicy(env: NodeJS.ProcessEnv = process.env): ResourcePo
 }
 export const MAX_AVATAR_BYTES = MiB
 export const MAX_DOCX_BYTES = 5 * MiB
+export const MAX_DOCUMENT_WRITES = 2
 export class ResourceLimitError extends WorkspaceError {
   constructor(
-    public readonly code: 'STORAGE_CAPACITY' | 'UPLOAD_BUSY' | 'UPLOAD_RATE' | 'RECOGNITION_BUSY',
+    public readonly code:
+      | 'DOCUMENT_BUSY'
+      | 'STORAGE_CAPACITY'
+      | 'UPLOAD_BUSY'
+      | 'UPLOAD_RATE'
+      | 'RECOGNITION_BUSY'
+      | 'DETECTION_RATE',
     status: number,
     message: string,
   ) {

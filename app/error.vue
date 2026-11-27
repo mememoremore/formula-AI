@@ -43,7 +43,7 @@ function retryPage() {
   <div class="error-page">
     <PaperArtwork kind="idea" />
     <span class="error-code">
-      {{ code === 404 ? '404 · 页面未找到' : 'Formula AI · 访问遇到问题' }}
+      {{ code === 404 ? '404 · 页面未找到' : '墨析 · 访问遇到问题' }}
     </span>
     <h1>{{ heading }}</h1>
     <p>{{ description }}</p>

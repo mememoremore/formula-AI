@@ -30,7 +30,7 @@ def validate_latex(value: object) -> str:
     return latex
 
 
-def decode_image(content: bytes) -> Image.Image:
+def decode_image(content: bytes, *, flatten_transparency: bool = False) -> Image.Image:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -41,6 +41,10 @@ def decode_image(content: bytes) -> Image.Image:
                     raise InvalidImage("图片像素数超出限制。")
                 source.load()
                 # 方向已由 Node 校正；这里保留模型自己的缩放与归一化。
+                if flatten_transparency and (source.mode in {"RGBA", "LA"} or "transparency" in source.info):
+                    rgba = source.convert("RGBA")
+                    background = Image.new("RGBA", rgba.size, "white")
+                    return Image.alpha_composite(background, rgba).convert("RGB")
                 return source.convert("RGB")
     except InvalidImage:
         raise

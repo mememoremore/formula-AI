@@ -18,6 +18,7 @@ import {
 import { defaultUsageLimits } from '../server/database/usage'
 import { processChat } from '../server/worker/chat'
 import { beginAttempt } from '../server/worker/lifecycle'
+import { createChatPublisher } from '../server/database/chat-live'
 import { cancelChatTurn, saveChatProgress } from '../server/database/chat-progress'
 import { reconcileTask } from '../server/database/task-reconciliation'
 import { reconcileChatCalls, recordCallObservation } from '../server/database/chat-calls'
@@ -738,4 +739,51 @@ test('真实HTTP GET/停止/v1-v2 SSE兼容、心跳、重连不新建任务', a
   })
   assert.equal(stopped.status, 200)
   assert.ok(BigInt((await stopped.json()).revision) > BigInt(get.revision))
+})
+
+test('实时 SSE 在持久化之前推送文字，停止后以终态快照为准', async () => {
+  const f = await make()
+  await beginAttempt(db, 'chat', f.job)
+  const path = testEnvironment.apiUrl + '/api/account/conversations/' + f.c.id
+  const controller = new AbortController()
+  const response = await fetch(path + '/events?protocol=2&live=1', {
+    headers: { cookie },
+    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
+  })
+  assert.equal(response.status, 200)
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  const publisher = createChatPublisher(db, f.job)
+  let events = ''
+
+  async function readThrough(needle: string) {
+    while (!events.includes(needle)) {
+      const next = await reader.read()
+      assert.ok(!next.done)
+      events += decoder.decode(next.value, { stream: true })
+    }
+  }
+
+  try {
+    await readThrough('event: snapshot')
+    await readThrough('event: heartbeat')
+    // LISTEN connects independently of the initial snapshot. Each cumulative offer has a bounded batch.
+    publisher.offer('甲')
+    await delay(250)
+    publisher.offer('甲乙实时片段')
+    await readThrough('乙实时片段')
+    assert.match(events, /event: text-delta/)
+    assert.equal(
+      (await db.chatTurn.findUniqueOrThrow({ where: { id: f.turn.id } })).partialContent,
+      '',
+    )
+    await saveChatProgress(db, boss, f.job, '甲乙实时片段')
+    await readThrough('"partialContent":"甲乙实时片段"')
+    await cancelChatTurn(db, boss, ownerId, f.c.id, f.turn.id)
+    await readThrough('已停止生成。')
+  } finally {
+    publisher.close()
+    controller.abort()
+    await reader.cancel().catch(() => {})
+  }
 })

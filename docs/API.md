@@ -52,6 +52,10 @@
 
 上传带 Content-Type、x-upload-key 和 URL 编码的 x-file-name；实际文件仍需内容解码验证。识别 mode 为 handwritten 或 printed。图片成功上传不代表识别成功，提交返回任务后通过只读查询恢复状态，不重复 POST。
 
+## 多公式批次
+
+/api/account/recognition-batches 提供创建、轻量历史摘要、详情、停止、继续和区域失败重试。请求使用有序像素矩形、原图ID和模型模式；同键异内容返回409，写操作检查预期revision或尝试编号。多图新增POST /api/account/recognition-batches/multi，images最多10项，processing与模型mode分别校验；旧单图正文保持兼容。具体路径与字段见[批次API](MULTI_FORMULA_RECOGNITION.md#api)。
+
 ## 公式库
 
 | 路径                               | 方法                 | 用途                                 |
@@ -82,10 +86,28 @@
 | /api/account/exports/:id                            | GET        | 导出状态                                        |
 | /api/account/exports/:id/download                   | GET        | 成功后私有下载 DOCX                             |
 
-question 是非空文本且长度最多 2000 个 UTF-16 单元。SSE 已实现，用来推送持久化快照，不是浏览器直接连接模型供应商。前端需使用快照版本判断新旧，不能按到达顺序直接覆盖。
+question 是非空文本且长度最多 2000 个 UTF-16 单元。SSE 推送带修订号的持久化快照。普通文本轮次可用 `?protocol=2&live=1` 同时接收 `text-delta`，包含 `turnId`、`attempt`、UTF-16 `offset` 和 `text`。实时事件可能丢失，客户端仅追加能衔接的内容，并以持久化快照和最终结果恢复；结构化解释仍通过快照读取。
 
 ## 诊断与服务间协议
 
 浏览器通过 /api/account/telemetry/traces 和 /api/account/telemetry/errors 上报受控诊断。服务端仍做身份、大小、速率、路径和敏感字段过滤，不允许任意正文作为日志写入。/api/health 仅返回 status 与 app，不再返回固定 mock/browser-demo 字段，只能用于基础存活判断，不能证明所有账号依赖或真实模型已就绪；/api/metrics 用于受控采集。
 
 Python HTTP 协议由 [识别适配器](../server/services/recognition-adapter.ts)和 [Python 服务](../services/recognition)共同定义。响应需要关联 requestId、非空受限 LaTeX 和安全的 modelVersion。额外响应字段不构成可信权限；外部传入 isMock 不决定真实模型状态。详见[模型运行手册](Docker模型服务操作手册.md)。
+
+区域检测：POST /api/account/files/:id/regions，正文requestKey；返回候选而非自动创建公式。失败换图：POST /api/account/recognition-batches/:id/regions/:regionId/replace，正文requestKey、expectedAttempt、fileId。认证、归属、严格Zod和幂等约束见[多公式识别](MULTI_FORMULA_RECOGNITION.md)。
+
+公式批量分类、移入回收站和恢复的严格契约、预期值与分页协议见[公式管理与回收站](FORMULA_MANAGEMENT.md)。原单条删除接口保持204响应，内部增加恢复凭据。
+
+GET /api/account/tasks提供账号任务聚合，与原/tasks/:id识别详情并存。严格筛选、游标绑定、只读投影及停止能力说明见[统一任务中心](TASK_CENTER.md)。
+
+## 学习资料与复习
+
+新增公式学习资料GET/PUT、持久AI问答生成POST及纯读GET、复习分页GET与幂等评分POST；详见[学习闭环API](LEARNING_LOOP.md#api)。历史改名与批量隐藏使用独立修订，详见[历史管理](FORMULA_MANAGEMENT.md#识别历史管理)。
+
+## 批量文档与复制
+
+新增账号document-exports预览、提交、导入、查询与私有下载接口，以及math/image有界PNG渲染；旧exports接口保留。完整契约、冲突及限制见[复制与文档导出](COPY_EXPORT.md#接口)。
+
+## 轻量关联与推荐
+
+新增账号内双向关系、候选搜索及按需推荐任务/保存接口，所有读取纯读，写入沿用鉴权和预期上下文校验。路径、请求和限制见[关联与推荐API](FORMULA_INTELLIGENCE.md#api)。

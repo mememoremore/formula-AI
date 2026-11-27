@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth', bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '手动创建公式 · Formula AI' })
+useHead({ title: '手动创建公式 · 墨析' })
 
 const session = useAccountSession()
 
@@ -25,6 +25,6 @@ const ownerId = computed(() =>
 <style scoped>
 .manual-intro.manual-intro {
   min-height: 0;
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-3);
 }
 </style>

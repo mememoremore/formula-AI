@@ -1,3 +1,4 @@
+import { appendChatDelta } from '#shared/chat-live'
 import type { SavedConversation } from '#shared/types/tasks'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 import { chatSubmissionInvalidated } from '~/utils/account-cache'
@@ -27,6 +28,18 @@ export function useAccountChat(id: string, ownerId: string) {
     return accepted
   }
 
+  const live = shallowRef<{ id: string; attempt: number; text: string }>()
+
+  function currentText(turn: NonNullable<SavedConversation['currentTurn']>) {
+    const value = live.value
+
+    return value?.id === turn.id &&
+      value.attempt === turn.attemptCount &&
+      value.text.startsWith(turn.partialContent)
+      ? value.text
+      : turn.partialContent
+  }
+
   const events = useConversationEvents(
     id,
     (value) => {
@@ -42,6 +55,21 @@ export function useAccountChat(id: string, ownerId: string) {
       request.data.value = undefined
       request.error.value = createError({ statusCode: 401, message: '对话身份已失效' })
       feedback.value = '身份已失效或对话不可访问，请重新登录。'
+    },
+    (delta) => {
+      const turn = accepted?.currentTurn
+
+      if (
+        stopping.value ||
+        turn?.status !== 'PROCESSING' ||
+        turn.id !== delta.turnId ||
+        turn.attemptCount !== delta.attempt
+      )
+        return
+
+      const text = appendChatDelta(currentText(turn), delta)
+
+      if (text !== undefined) live.value = { id: turn.id, attempt: delta.attempt, text }
     },
   )
   const read = useAccountFetch()
@@ -66,6 +94,22 @@ export function useAccountChat(id: string, ownerId: string) {
       },
     },
   )
+  const streamedText = computed(() => {
+    const turn = request.data.value?.currentTurn
+
+    return turn && events.connected.value && !stopping.value
+      ? currentText(turn)
+      : (turn?.partialContent ?? '')
+  })
+
+  watch(
+    events.connected,
+    (connected) => {
+      if (!connected) live.value = undefined
+    },
+    { flush: 'sync' },
+  )
+
   const mounted = ref(false)
 
   onMounted(() => {
@@ -217,5 +261,6 @@ export function useAccountChat(id: string, ownerId: string) {
     recoveryReady: intents.ready,
     recoveryWarning: intents.warning,
     streamFeedback: events.feedback,
+    streamedText,
   }
 }

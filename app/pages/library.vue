@@ -6,7 +6,7 @@ definePageMeta({
   middleware: 'auth',
   alias: ['/account/library', '/account/favorites', '/account/history', '/favorites', '/history'],
 })
-useHead({ title: '我的公式库 · Formula AI' })
+useHead({ title: '我的公式库 · 墨析' })
 
 const route = useRoute()
 const { query, search } = useLibraryFilters()
@@ -18,10 +18,13 @@ await useAccountSession()
   <div class="library-brand"><AppBrand :account-user="account?.user ?? null" /></div>
   <header class="library-hero">
     <h1>我的公式库</h1>
-    <NuxtLink class="text-button library-create-link" to="/formulas/new">
-      <AppIcon name="plus" :size="16" />
-      创建公式
-    </NuxtLink>
+    <div class="library-actions">
+      <NuxtLink class="text-button" to="/review">复习</NuxtLink>
+      <NuxtLink class="text-button library-create-link" to="/formulas/new">
+        <AppIcon name="plus" :size="16" />
+        创建公式
+      </NuxtLink>
+    </div>
   </header>
   <div v-if="error" class="card status-panel" role="alert">
     <p>账号状态暂时无法读取。</p>
@@ -34,8 +37,10 @@ await useAccountSession()
   </div>
   <template v-else-if="account?.user">
     <LibrarySearch v-model="query" @search="search" />
+    <KnowledgeGraphEntry />
     <LibraryViews />
     <template v-if="libraryView(route.query.view) === 'recent'">
+      <NuxtLink to="/recognition-batches" class="text-button">查看多公式识别批次</NuxtLink>
       <AccountHistory
         :key="account.user.id + ':' + String(route.query.q || '')"
         :owner-id="account.user.id"
@@ -64,8 +69,11 @@ await useAccountSession()
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  margin: 4px 0 10px;
-  min-height: 56px;
+  margin: 0 0 10px;
+}
+.library-actions {
+  display: flex;
+  gap: 10px;
 }
 .library-create-link {
   display: inline-flex;
@@ -79,7 +87,7 @@ await useAccountSession()
 h1 {
   font-size: 26px;
   letter-spacing: -1px;
-  line-height: 1.5;
+  line-height: 1.25;
 }
 .library-hero p {
   font-size: 13px;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '意见反馈 · Formula AI' })
+useHead({ title: '意见反馈 · 墨析' })
 
 const feedback = ref('')
 const kind = ref('问题反馈')
@@ -9,7 +9,7 @@ const copying = ref(false),
   copied = ref(false),
   manual = ref(false),
   copyError = ref('')
-const prepared = computed(() => `Formula AI ${kind.value}\n\n${feedback.value.trim()}`)
+const prepared = computed(() => `墨析 ${kind.value}\n\n${feedback.value.trim()}`)
 const manualText = ref<HTMLTextAreaElement>()
 
 function selectFeedback() {

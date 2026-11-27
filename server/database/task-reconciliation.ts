@@ -1,3 +1,9 @@
+import {
+  validateRecommendationOutput,
+  recommendationSnapshotSchema,
+} from '../../shared/schemas/formula-recommendations'
+import { exactFormulaText } from '../../shared/schemas/formula-relations'
+import { learningQuestionsSchema } from '../../shared/schemas/learning'
 import { bumpChatTurn } from './chat-revision'
 import type { PrismaClient, Prisma } from '../generated/prisma/client'
 import type { PgBoss } from 'pg-boss'
@@ -25,6 +31,35 @@ async function hasCompletedResult(
     return Boolean(
       await tx.chatMessage.findFirst({
         where: { ownerId, turnId: id, role: 'ASSISTANT', status: 'COMPLETED' },
+      }),
+    )
+  if (kind === 'recommendation') {
+    const task = await tx.recommendationTask.findFirst({ where: { id, ownerId } })
+    if (!task || task.items === null) return false
+    try {
+      const snapshot = recommendationSnapshotSchema.parse(task.input)
+      const output = validateRecommendationOutput({ recommendations: task.items }, task.formulaId)
+      return (
+        snapshot.formulaId === task.formulaId &&
+        snapshot.versionId === task.versionId &&
+        snapshot.learningRevision === task.learningRevision &&
+        output.recommendations.every(
+          (item) => exactFormulaText(item.latex) !== exactFormulaText(snapshot.latex),
+        )
+      )
+    } catch {
+      return false
+    }
+  }
+  if (kind === 'learning') {
+    const task = await tx.learningQuestionTask.findFirst({ where: { id, ownerId } })
+    const parsed = learningQuestionsSchema.safeParse(task?.questions)
+    return parsed.success && parsed.data.length === 3
+  }
+  if (kind === 'document')
+    return Boolean(
+      await tx.documentExportTask.findFirst({
+        where: { id, ownerId, file: { ownerId, kind: 'DOCX', status: 'READY' } },
       }),
     )
   return Boolean(
@@ -78,7 +113,10 @@ export async function reconcileTask(
         else if (kind === 'chat') {
           await tx.chatTurn.updateMany({ where, data })
           await bumpChatTurn(tx, ownerId, id)
-        } else await tx.exportTask.updateMany({ where, data })
+        } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
+        else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
+        else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })
+        else await tx.exportTask.updateMany({ where, data })
         return 'changed'
       }
       const result = await hasCompletedResult(tx, kind, ownerId, id)
@@ -96,7 +134,10 @@ export async function reconcileTask(
         else if (kind === 'chat') {
           await tx.chatTurn.updateMany({ where, data })
           await bumpChatTurn(tx, ownerId, id)
-        } else await tx.exportTask.updateMany({ where, data })
+        } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
+        else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
+        else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })
+        else await tx.exportTask.updateMany({ where, data })
         return 'changed'
       }
       if (['failed', 'cancelled', 'completed'].includes(job.state)) {

@@ -43,6 +43,7 @@ interface LibraryRow {
   id: string
   title: string
   createdAt: Date
+  updatedAt: Date
   latex: string
   versionNumber: number
   isMock: boolean
@@ -92,7 +93,7 @@ export async function readFormulaLibrary(
 
   // LATERAL 复用 (formulaId, number) 唯一索引，不加载所有历史版本。
   const rows = await db.$queryRaw<LibraryRow[]>(Prisma.sql`
-    SELECT f.id, f.title, f."createdAt", v.latex, v.number AS "versionNumber", v."isMock",
+    SELECT f.id, f.title, f."createdAt", f."updatedAt", v.latex, v.number AS "versionNumber", v."isMock",
       c.id AS "categoryId", c.name AS "categoryName", (fav."formulaId" IS NOT NULL) AS favorite, image.id AS "imageId"
     FROM formulas f
     JOIN LATERAL (
@@ -113,6 +114,7 @@ export async function readFormulaLibrary(
       id: row.id,
       title: row.title,
       createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
       latex: row.latex,
       versionNumber: row.versionNumber,
       isMock: row.isMock,

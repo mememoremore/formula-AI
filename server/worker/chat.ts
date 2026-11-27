@@ -7,6 +7,7 @@ import type { ChatUsage, ChatAdapter } from '../chat/adapter'
 import type { PgBoss } from 'pg-boss'
 import { mockChatAdapter } from '../chat/mock-adapter'
 import { LostJobClaim, type RunningJob } from '../queue/claim'
+import { createChatPublisher } from '../database/chat-live'
 import { saveChatProgress } from '../database/chat-progress'
 import { InferenceFailure } from '../inference/failure'
 import { runTask } from './lifecycle'
@@ -48,6 +49,7 @@ export async function processChat(
         checking = false
       }
     }, 1000)
+    const publisher = structuredTurn ? undefined : createChatPublisher(db, job)
     let usage: ChatUsage | undefined
     let upstreamSucceeded = false
     const started = performance.now()
@@ -71,6 +73,7 @@ export async function processChat(
         observer: prepared.observer,
         signal: parent,
         structured: structuredTurn,
+        onLiveText: publisher?.offer,
         onProgress: (value) => saveChatProgress(db, boss, job, value),
         onUsage: (value) => {
           usage = value
@@ -120,6 +123,7 @@ export async function processChat(
       })
       throw error
     } finally {
+      publisher?.close()
       clearInterval(monitor)
     }
   })

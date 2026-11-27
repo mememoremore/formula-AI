@@ -7,7 +7,20 @@ const runs: { viewport: number | 'shared'; file: string }[] = []
 for (const viewport of [320, 390, 430, 1440])
   for (const file of mode === 'queries'
     ? ['query-library.spec.ts']
-    : ['journey.spec.ts', 'r18.spec.ts', 'r19.spec.ts'])
+    : [
+        'journey.spec.ts',
+        'r18.spec.ts',
+        'r19.spec.ts',
+        'recognition-batches.spec.ts',
+        'multi-image-batches.spec.ts',
+        'recognition-preparation.spec.ts',
+        'formula-management.spec.ts',
+        'task-center.spec.ts',
+        'history-management.spec.ts',
+        'learning-loop.spec.ts',
+        'document-export.spec.ts',
+        'intelligence.spec.ts',
+      ])
     runs.push({ viewport, file })
 if (mode === 'e2e')
   runs.push(

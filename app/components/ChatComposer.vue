@@ -14,17 +14,27 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ send: []; stop: [] }>()
 const composing = ref(false)
+const expanded = ref(false)
+const canExpand = ref(false)
 const input = ref<HTMLTextAreaElement>(),
-  container = ref<HTMLFormElement>(),
+  container = ref<HTMLDialogElement>(),
   inputId = useId()
 let observer: ResizeObserver | undefined,
   frame = 0,
-  disposed = false
+  disposed = false,
+  lastWidth = 0
 
 function resize() {
-  if (!input.value || disposed) return
-  input.value.style.height = 'auto'
-  input.value.style.height = Math.min(input.value.scrollHeight, 160) + 'px'
+  const field = input.value
+
+  if (!field || disposed || expanded.value) return
+
+  field.style.height = 'auto'
+
+  const height = field.scrollHeight
+
+  canExpand.value = !!draft.value.trim() && height > 68
+  field.style.height = Math.min(height, 92) + 'px'
 }
 
 function viewport() {
@@ -41,11 +51,14 @@ function viewport() {
 
 onMounted(() => {
   observer = new ResizeObserver(() => {
-    if (container.value)
-      document.documentElement.style.setProperty(
-        '--chat-composer-height',
-        container.value.offsetHeight + 'px',
-      )
+    const panel = container.value
+
+    if (!panel || expanded.value) return
+    if (panel.clientWidth !== lastWidth) {
+      lastWidth = panel.clientWidth
+      resize()
+    }
+    document.documentElement.style.setProperty('--chat-composer-height', panel.offsetHeight + 'px')
   })
   if (container.value) observer.observe(container.value)
   window.visualViewport?.addEventListener('resize', viewport)
@@ -71,12 +84,38 @@ watch(draft, async () => {
   resize()
 })
 
+function setExpanded(value: boolean, focus = true) {
+  const panel = container.value
+  const field = input.value
+
+  if (!panel || !field || expanded.value === value) return
+
+  const { selectionStart, selectionEnd } = field
+
+  panel.close()
+  expanded.value = value
+  if (value) {
+    field.style.height = ''
+    panel.showModal()
+  } else panel.show()
+
+  if (focus) {
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(selectionStart, selectionEnd)
+  } else field.blur()
+  void nextTick(resize)
+}
+
 function send() {
-  if (!props.busy && !props.disabled && !composing.value && draft.value.trim()) emit('send')
+  if (props.busy || props.disabled || composing.value || !draft.value.trim()) return
+
+  setExpanded(false, false)
+  emit('send')
 }
 
 function enter(event: KeyboardEvent) {
   if (
+    !expanded.value &&
     event.key === 'Enter' &&
     !event.shiftKey &&
     !event.isComposing &&
@@ -89,61 +128,112 @@ function enter(event: KeyboardEvent) {
 }
 </script>
 <template>
-  <form ref="container" class="chat-composer" @submit.prevent="send">
-    <label :for="inputId" class="sr-only">输入提问，Shift 加回车换行</label>
-    <textarea
-      :id="inputId"
-      ref="input"
-      v-model="draft"
-      rows="1"
-      :placeholder="placeholder"
-      maxlength="2000"
-      :disabled="disabled"
-      :readonly="readonly"
-      @compositionstart="composing = true"
-      @compositionend="composing = false"
-      @keydown="enter"
-    />
-    <button
-      v-if="busy"
-      type="button"
-      class="composer-action"
-      :disabled="stopping || disabled"
-      :aria-label="stopping ? '正在停止生成' : '停止生成'"
-      @click="emit('stop')"
-    >
-      <AppIcon name="stop" :size="18" />
-    </button>
-    <button
-      v-else
-      type="submit"
-      class="composer-action"
-      :disabled="disabled || !draft.trim()"
-      aria-label="发送提问"
-    >
-      <AppIcon name="send" :size="19" />
-    </button>
-  </form>
+  <dialog
+    ref="container"
+    open
+    class="chat-composer"
+    :class="{ 'is-expanded': expanded }"
+    :role="expanded ? undefined : 'presentation'"
+    :aria-label="expanded ? '提问编辑器' : undefined"
+    @cancel.prevent="setExpanded(false)"
+  >
+    <form @submit.prevent="send">
+      <label :for="inputId" class="sr-only">输入提问，Shift 加回车换行</label>
+      <textarea
+        :id="inputId"
+        ref="input"
+        v-model="draft"
+        rows="1"
+        :placeholder="placeholder"
+        maxlength="2000"
+        :disabled="disabled"
+        :readonly="readonly"
+        @compositionstart="composing = true"
+        @compositionend="composing = false"
+        @keydown="enter"
+      />
+      <div class="composer-tools">
+        <button
+          v-if="expanded || canExpand"
+          type="button"
+          class="composer-resize"
+          :aria-label="expanded ? '收起输入框' : '展开输入框'"
+          :aria-expanded="expanded"
+          @pointerdown.prevent
+          @click="setExpanded(!expanded)"
+        >
+          <AppIcon :name="expanded ? 'collapse' : 'expand'" :size="16" />
+        </button>
+        <button
+          v-if="busy"
+          type="button"
+          class="composer-action"
+          :disabled="stopping || disabled"
+          :aria-label="stopping ? '正在停止生成' : '停止生成'"
+          @click="emit('stop')"
+        >
+          <AppIcon name="stop" :size="15" />
+        </button>
+        <button
+          v-else
+          type="submit"
+          class="composer-action"
+          :disabled="disabled || !draft.trim()"
+          aria-label="发送提问"
+        >
+          <AppIcon name="send" :size="16" />
+        </button>
+      </div>
+    </form>
+  </dialog>
 </template>
 <style scoped>
 .chat-composer {
   position: fixed;
   z-index: 21;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
   bottom: calc(
     var(--bottom-nav-offset) + var(--safe-area-bottom) + var(--chat-keyboard-offset, 0px) + 12px
   );
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
   width: min(calc(100% - 32px), calc(var(--app-width) - 48px));
-  padding: 10px 10px 10px 16px;
+  padding: 4px 5px 4px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: #fffffff5;
   backdrop-filter: blur(16px);
   box-shadow: var(--shadow-card);
+}
+.chat-composer form {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+.chat-composer.is-expanded {
+  top: calc(var(--safe-area-top) + 12px);
+  bottom: calc(var(--safe-area-bottom) + var(--chat-keyboard-offset, 0px) + 12px);
+  width: min(calc(100% - 24px), var(--app-width));
+  height: auto;
+  padding: 12px 8px 12px 16px;
+  background: var(--color-surface);
+}
+.chat-composer::backdrop {
+  background: var(--color-overlay);
+}
+.is-expanded textarea {
+  align-self: stretch;
+  height: 100%;
+  max-height: none;
+}
+.is-expanded .composer-tools {
+  align-self: stretch;
+  justify-content: space-between;
 }
 .chat-composer:focus-within {
   border-color: var(--color-focus);
@@ -152,31 +242,60 @@ textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  max-height: 160px;
+  max-height: 92px;
   resize: none;
   border: 0;
   outline: none;
   padding: 10px 0;
   background: transparent;
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 24px;
   color: var(--color-text);
 }
 textarea:focus-visible {
   outline: none;
 }
 textarea::placeholder {
+  font-size: 14px;
   color: var(--color-muted);
 }
-.composer-action {
+.composer-tools {
+  display: flex;
   flex: 0 0 44px;
+  flex-direction: column;
+}
+.composer-action,
+.composer-resize {
+  position: relative;
+  isolation: isolate;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--gradient-primary);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.composer-action {
   color: white;
+}
+.composer-action::before,
+.composer-resize::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+}
+.composer-resize {
+  color: var(--color-primary);
+}
+.composer-resize::before {
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+}
+.composer-action::before {
+  border-radius: 50%;
+  background: var(--gradient-primary);
 }
 </style>

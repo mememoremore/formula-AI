@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ bottomNav: false, contentWidth: 'reading' })
-useHead({ title: '关于项目 · Formula AI' })
+useHead({ title: '关于项目 · 墨析' })
 </script>
 <template>
   <PageHeader title="关于项目" back-to="/profile" />

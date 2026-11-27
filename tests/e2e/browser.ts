@@ -14,6 +14,10 @@ export async function captureFailure(page: Page, info: TestInfo) {
 
 export async function visit(page: Page, path: string) {
   await page.goto(path)
+  await waitForHydration(page)
+}
+
+export async function waitForHydration(page: Page) {
   // SSR buttons are visible before Vue owns them. Wait for Nuxt's real hydration state,
   // rather than delaying or clicking repeatedly and accidentally submitting twice.
   await page.waitForFunction(() => {

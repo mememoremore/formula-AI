@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ cameraTo: string; uploadTo: string }>()
+defineProps<{ cameraTo: string }>()
 </script>
 <template>
   <section class="home-hero" aria-labelledby="home-title">
@@ -30,19 +30,19 @@ defineProps<{ cameraTo: string; uploadTo: string }>()
       </span>
       <AppIcon name="chevron" :size="18" class="action-arrow" />
     </NuxtLink>
-    <NuxtLink :to="uploadTo" class="button button-white home-action">
-      <AppIcon name="image" :size="25" />
-      <span>
-        <strong>上传图片</strong>
-        <small>从相册选一张清晰图片</small>
-      </span>
-      <AppIcon name="chevron" :size="18" class="action-arrow" />
-    </NuxtLink>
     <NuxtLink to="/formulas/new" class="button button-white home-action">
       <AppIcon name="pencil" :size="25" />
       <span>
         <strong>输入 LaTeX</strong>
         <small>实时预览，保存到账号公式库</small>
+      </span>
+      <AppIcon name="chevron" :size="18" class="action-arrow" />
+    </NuxtLink>
+    <NuxtLink to="/recognition-batches" class="button button-white home-action">
+      <AppIcon name="imagePlus" :size="25" />
+      <span>
+        <strong>批量处理</strong>
+        <small>多张图片与多公式，集中识别</small>
       </span>
       <AppIcon name="chevron" :size="18" class="action-arrow" />
     </NuxtLink>
@@ -52,10 +52,9 @@ defineProps<{ cameraTo: string; uploadTo: string }>()
 .home-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  align-items: center;
+  align-items: start;
   gap: 8px;
   margin: 0 0 16px;
-  min-height: 150px;
 }
 .hero-copy {
   min-width: 0;
@@ -70,7 +69,7 @@ defineProps<{ cameraTo: string; uploadTo: string }>()
 }
 h1 {
   font-size: clamp(30px, 8.5vw, 38px);
-  line-height: 1.5;
+  line-height: 1.25;
   letter-spacing: -1.5px;
 }
 em {
@@ -97,6 +96,7 @@ em {
   max-width: 230px;
   height: auto;
   justify-self: end;
+  align-self: center;
 }
 .home-actions {
   gap: 12px;
@@ -133,9 +133,6 @@ em {
   flex-shrink: 0;
 }
 @media (max-width: 360px) {
-  .home-hero {
-    min-height: 140px;
-  }
   .hero-kicker {
     letter-spacing: 0;
     font-size: 10px;

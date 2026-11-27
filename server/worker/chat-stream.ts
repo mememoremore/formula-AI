@@ -11,6 +11,7 @@ interface ChatGeneration {
   observer: ChatCallObserver
   signal: AbortSignal
   structured: boolean
+  onLiveText?: (content: string) => void
   onProgress: (content: string) => Promise<unknown>
   onUsage: (usage: ChatUsage) => void
 }
@@ -37,6 +38,7 @@ export async function generateChatAnswer(options: ChatGeneration) {
               '回答超过长度上限，已停止。请缩小问题范围。',
               false,
             )
+          if (!structured && delta.text) options.onLiveText?.(content)
           if (delta.finishReason) finishReason = delta.finishReason
           if (!structured && Date.now() - lastSaved >= 250 && delta.text) {
             await onProgress(content)

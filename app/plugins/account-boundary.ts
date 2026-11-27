@@ -1,3 +1,4 @@
+import { clearEditorDrafts } from '~/utils/editor-draft'
 import { EXPLANATION_RECOVERY_KEY } from '~/utils/explanation-intent'
 import type { AccountUser } from '#shared/types/account'
 import { privateAccountKey } from '~/utils/account-state'
@@ -15,6 +16,7 @@ export default defineNuxtPlugin({
     function clearPrivate() {
       app.$queryClient.clear()
       if (import.meta.client) {
+        clearEditorDrafts()
         try {
           sessionStorage.removeItem(EXPORT_RECOVERY_KEY)
           sessionStorage.removeItem(EXPLANATION_RECOVERY_KEY)

@@ -1,3 +1,4 @@
+import { lockAiAdmission, assertAiAdmission } from './ai-admission'
 import { readBaseExplanation } from './explanation-queries'
 import { parseExplanation } from '../../shared/explanation'
 import type { PgBoss } from 'pg-boss'
@@ -83,6 +84,27 @@ export async function createConversation(
     throw new Error('未能完成会话创建事务。')
   })
 }
+export async function deleteConversation(db: PrismaClient, ownerId: string, id: string) {
+  if (!hasValidResourceIdentity(ownerId, id)) throw new WorkspaceError(404, '未找到这段对话。')
+
+  await db.$transaction(async (tx) => {
+    // 与提交新一轮和 Worker 写入使用同一把对话行锁。
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM conversations WHERE id=${id}::uuid AND "ownerId"=${ownerId}::uuid FOR UPDATE`
+
+    if (!locked.length) throw new WorkspaceError(404, '未找到这段对话。')
+
+    const active = await tx.chatTurn.findFirst({
+      where: { conversationId: id, ownerId, status: { in: ['QUEUED', 'PROCESSING'] } },
+      select: { id: true },
+    })
+
+    if (active) throw new WorkspaceError(409, '请先停止生成，再删除这段对话。')
+    await tx.conversation.delete({ where: { id } })
+  })
+}
+
 export async function readConversation(
   db: PrismaClient,
   ownerId: string,
@@ -199,6 +221,7 @@ export async function submitChatTurn(
   }
   return idempotentTask(read, () =>
     db.$transaction(async (tx) => {
+      await lockAiAdmission(tx)
       const locked = await tx.$queryRaw<
         { id: string }[]
       >`SELECT id FROM conversations WHERE id=${input.conversationId}::uuid AND "ownerId"=${input.ownerId}::uuid FOR UPDATE`
@@ -234,6 +257,7 @@ export async function submitChatTurn(
         !(await readBaseExplanation(tx, input.ownerId, input.conversationId))
       )
         throw new WorkspaceError(409, '请先等待解释成功；失败后可重新生成。')
+      await assertAiAdmission(tx, input.ownerId)
       const last = await tx.chatMessage.aggregate({
         where: { conversationId: input.conversationId, ownerId: input.ownerId },
         _max: { position: true },

@@ -3,7 +3,7 @@ import { authClient } from '~/utils/auth-client'
 import { authenticationError, accountRedirect } from '~/utils/auth-feedback'
 
 definePageMeta({ bottomNav: false })
-useHead({ title: '登录 · Formula AI' })
+useHead({ title: '登录 · 墨析' })
 
 const route = useRoute(),
   session = useAccountSession(),

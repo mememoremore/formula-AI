@@ -28,8 +28,12 @@ export function recognitionResultPresentation(
       }
 }
 export function recognitionHistoryTitle(
-  item: Pick<RecognitionHistoryItem, 'title' | 'status' | 'formulaId' | 'resultState'>,
+  item: Pick<
+    RecognitionHistoryItem,
+    'title' | 'status' | 'formulaId' | 'resultState' | 'historyTitle'
+  >,
 ) {
+  if (item.historyTitle) return item.historyTitle
   const base = item.title.replace(/\.[^.]+$/, '')
   if (!isRandomFormulaName(base)) return item.title
   return item.resultState === 'deleted' ? '已删除的识别结果' : '公式识别记录'

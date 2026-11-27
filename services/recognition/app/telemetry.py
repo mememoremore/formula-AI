@@ -36,7 +36,7 @@ class TracingMiddleware:
     def __init__(self, app):
         self.app = app
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("path") != "/recognize":
+        if scope["type"] != "http" or scope.get("path") not in {"/recognize", "/detect-regions"}:
             return await self.app(scope, receive, send)
         headers = dict(scope.get("headers", []))
         parent = headers.get(b"traceparent", b"").decode("ascii", errors="ignore")
@@ -75,7 +75,7 @@ class TracingMiddleware:
                     _handler.emit(logging.LogRecord("recognition", logging.INFO, "", 0, line, (), None))
             except Exception:
                 pass
-            span = {"traceId": trace_id, "spanId": span_id, "name": "POST /recognize", "kind": 2, "startTimeUnixNano": str(start), "endTimeUnixNano": str(end), "attributes": [{"key": "http.response.status_code", "value": {"intValue": str(status)}}], "status": {"code": 2 if status >= 500 else 0}}
+            span = {"traceId": trace_id, "spanId": span_id, "name": "POST " + scope["path"], "kind": 2, "startTimeUnixNano": str(start), "endTimeUnixNano": str(end), "attributes": [{"key": "http.response.status_code", "value": {"intValue": str(status)}}], "status": {"code": 2 if status >= 500 else 0}}
             if parent_id:
                 span["parentSpanId"] = parent_id
             if not parent_id or valid[3] == "1":

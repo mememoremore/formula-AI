@@ -33,7 +33,6 @@ export function useHomeOverview(session: ReturnType<typeof useAccountSession>) {
     loading,
     uploadTo: '/upload',
     cameraTo: '/upload?source=camera',
-    libraryTo: '/library',
     retrySession: () => session.refresh(),
     retryRecent: () => request.refresh(),
   }

@@ -31,6 +31,7 @@ async function submit() {
         ? { action: 'rename', id: category.id, name: name.value }
         : { action: 'create', name: name.value },
     )
+
     edit(null)
     showToast(category ? '分类名称已更新。' : '分类已创建。')
   } catch (error) {

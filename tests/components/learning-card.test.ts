@@ -1,0 +1,207 @@
+import { test, expect, vi, beforeEach, afterEach } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import ChatMessageContent from '../../app/components/ChatMessageContent.vue'
+import ChatText from '../../app/components/ChatText.vue'
+import MathFormula from '../../app/components/MathFormula.vue'
+import { mount } from '@vue/test-utils'
+import LearningReviewCard from '../../app/components/LearningReviewCard.vue'
+import LearningCandidates from '../../app/components/LearningCandidates.vue'
+import type { ReviewCard, LearningGenerationView } from '../../shared/schemas/learning'
+const question = {
+  id: 'q',
+  question: 'When is it valid?',
+  answer: 'secret answer',
+  source: 'manual' as const,
+}
+function card(contentChanged = false): ReviewCard {
+  return {
+    id: 'f',
+    title: 'Review me',
+    latex: 'x',
+    imageId: null,
+    learning: {
+      formulaId: 'f',
+      currentVersionId: 'v',
+      boundVersionId: 'v',
+      revision: 1,
+      contentChanged,
+      notes: 'secret notes',
+      conditions: 'secret conditions',
+      conditionsSuggestion: null,
+      mastery: 'unfamiliar',
+      masteryNotes: '',
+      questions: [question],
+      reviewEnabled: true,
+      nextReviewAt: null,
+      intervalDays: 0,
+      lastReviewedAt: null,
+    },
+  }
+}
+const textContent = defineComponent({
+  props: { content: { type: String, required: true } },
+  setup: (props) => () => h('div', props.content),
+})
+const global = {
+  stubs: {
+    ChatMessageContent: textContent,
+    MathFormula: true,
+    NuxtLink: { template: '<a><slot /></a>' },
+  },
+}
+beforeEach(() => vi.stubGlobal('computed', computed))
+afterEach(() => vi.unstubAllGlobals())
+test('wrong answers reveal a separate explanation before advancing and one final rating', async () => {
+  const item = card()
+  const choice = { options: [{ text: '1', hint: '要先平方。' }, { text: '4' }], correctIndex: 1 }
+  item.learning.questions = [
+    { ...question, question: '2 的平方是多少？', answer: '4', explanation: '2 × 2 = 4。', choice },
+    { ...question, id: 'second', question: '写出平方的含义' },
+    { ...question, id: 'third', question: '为什么平方非负？' },
+    { ...question, id: 'blank', question: ' ', answer: '' },
+    { ...question, id: 'fourth', question: '平方与绝对值有什么关系？' },
+  ]
+  const wrapper = mount(LearningReviewCard, {
+    props: { card: item, busy: false, unresolved: false },
+    global,
+  })
+  const click = (label: string) =>
+    wrapper
+      .findAll('button')
+      .find((button) => button.text().startsWith(label))!
+      .trigger('click')
+  expect(wrapper.get('[role="status"]').text()).toBe('1 / 4')
+  expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  await wrapper.findAll('input')[0]!.setValue(true)
+  await click('核对答案')
+  expect(wrapper.get('[aria-label="题目"]').text()).toContain('你的选择')
+  expect(wrapper.get('[aria-label="题目"]').text()).toContain('正确选项')
+  expect(wrapper.get('.review-option.correct small').text()).toBe('正确选项')
+  expect(wrapper.get('.review-option.wrong small').text()).toBe('你的选择')
+  expect(wrapper.get('.correction').text()).toContain('易错点')
+  expect(wrapper.get('[aria-label="答案解析"]').text()).toContain('要先平方。')
+  expect(wrapper.find('.result-answer').exists()).toBe(false)
+  expect(wrapper.get('[aria-label="答案解析"]').text()).not.toContain('secret notes')
+  await click('下一题')
+  expect(wrapper.find('[aria-label="答案解析"]').exists()).toBe(false)
+  await click('查看参考答案')
+  await click('下一题')
+  await click('查看参考答案')
+  await click('下一题')
+  expect(wrapper.get('[role="status"]').text()).toBe('4 / 4')
+  expect(wrapper.get('[aria-label="题目"]').text()).toContain('平方与绝对值有什么关系？')
+  await click('查看参考答案')
+  expect(wrapper.emitted('rate')).toBeUndefined()
+  await click('完成这一轮')
+  await click('都掌握了')
+  expect(wrapper.emitted('rate')).toEqual([['known']])
+})
+
+test('formula without saved answers supports recall without counting a question', async () => {
+  const item = card()
+  item.imageId = 'original-image'
+  item.learning.questions = [{ ...question, answer: '' }]
+  const wrapper = mount(LearningReviewCard, {
+    props: { card: item, busy: false, unresolved: false },
+    global,
+  })
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  expect(wrapper.get('button').text()).toBe('查看公式')
+  expect(wrapper.find('img, math-formula-stub').exists()).toBe(false)
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.find('math-formula-stub').exists()).toBe(true)
+  expect(wrapper.find('img').exists()).toBe(false)
+  expect(wrapper.get('[aria-label="答案解析"]').text()).not.toContain('secret notes')
+  expect(wrapper.get('[aria-label="学习笔记"]').text()).toContain('secret notes')
+  expect(wrapper.find('details').exists()).toBe(false)
+})
+
+test('changed formula requires checking details before rating', () => {
+  const wrapper = mount(LearningReviewCard, {
+    props: { card: card(true), busy: false, unresolved: false },
+    global,
+  })
+  expect(wrapper.text()).not.toContain('查看参考答案')
+  expect(wrapper.text()).toContain('核对学习资料')
+})
+test('unknown rating immediately exposes confirmation instead of another rating', async () => {
+  const wrapper = mount(LearningReviewCard, {
+    props: { card: card(), busy: false, unresolved: true },
+    global,
+  })
+  expect(wrapper.findAll('button').map((item) => item.text())).toEqual(['确认原评分请求'])
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.emitted('confirm')).toHaveLength(1)
+})
+test('generated questions can be saved once after preview', async () => {
+  const task: LearningGenerationView = {
+    id: 't',
+    formulaId: 'f',
+    status: 'COMPLETED',
+    errorMessage: null,
+    versionId: 'v',
+    learningRevision: 1,
+    applicable: true,
+    questions: [question],
+    isMock: false,
+    modelVersion: null,
+  }
+  const wrapper = mount(LearningCandidates, {
+    props: { task, disabled: true, applicable: true, overLimit: false },
+    global,
+  })
+  const save = wrapper.get('button')
+  expect(save.text()).toBe('保存到复习')
+  expect(save.attributes('disabled')).toBeDefined()
+  await wrapper.setProps({ disabled: false, overLimit: true })
+  expect(save.attributes('disabled')).toBeDefined()
+  await wrapper.setProps({ overLimit: false })
+  await save.trigger('click')
+  expect(wrapper.emitted('save')).toHaveLength(1)
+})
+
+test('learning read-only math uses safe rich rendering for candidates and revealed review content', async () => {
+  const content = '核对 $x^2$ <img src=x onerror="alert(1)"><script>alert(1)</script>'
+  const withMath = {
+    ...question,
+    question: content,
+    answer: '答案 $y=2$ <iframe src="javascript:alert(1)"></iframe>',
+  }
+  const task: LearningGenerationView = {
+    id: 't',
+    formulaId: 'f',
+    status: 'COMPLETED',
+    errorMessage: null,
+    versionId: 'v',
+    learningRevision: 1,
+    applicable: true,
+    questions: [withMath],
+    isMock: false,
+    modelVersion: null,
+  }
+  const rendering = {
+    components: { ChatMessageContent, ChatText, MathFormula },
+    stubs: { NuxtLink: true },
+  }
+  const candidates = mount(LearningCandidates, {
+    props: { task, disabled: false, applicable: true, overLimit: false },
+    global: rendering,
+  })
+  expect(candidates.findAll('.katex')).toHaveLength(2)
+  expect(candidates.find('img, script, iframe').exists()).toBe(false)
+  expect(candidates.text()).toContain('<img src=x')
+  const item = card()
+  item.learning.questions = [withMath]
+  item.learning.conditions = '条件 $x>0$'
+  item.learning.notes = '笔记 $z=3$'
+  const review = mount(LearningReviewCard, {
+    props: { card: item, busy: false, unresolved: false },
+    global: rendering,
+  })
+  expect(review.findAll('.katex')).toHaveLength(1)
+  expect(review.text()).not.toContain('<iframe')
+  await review.get('button').trigger('click')
+  expect(review.get('[aria-label="答案解析"]').findAll('.katex')).toHaveLength(1)
+  expect(review.find('img, script, iframe').exists()).toBe(false)
+  expect(review.text()).toContain('<iframe src="javascript:alert(1)">')
+})

@@ -19,7 +19,7 @@ ADD --checksum=sha256:d0c90410e90204c9ca83b8539fac5c7aed01fd537207e4585849f8abc5
 RUN tar -xzf /tmp/pandoc.tar.gz -C /tmp && /tmp/pandoc-3.12.1/bin/pandoc --version
 
 FROM node:24.22.0-bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl libgmp10 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl libgmp10 fontconfig fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000 PANDOC_PATH=/usr/local/bin/pandoc HOME=/tmp
 COPY --from=pandoc /tmp/pandoc-3.12.1/bin/pandoc /usr/local/bin/pandoc

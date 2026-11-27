@@ -40,6 +40,8 @@ Formula 为用户可管理的条目，FormulaVersion 是内部不可变内容。
 
 图片上传和识别提交不是跨存储原子事务。提交失败时保留可确认的上传回执；没有引用的图片按租约和宽限期规则核对，不直接按目录年龄删除。见[存储手册](私有对象存储操作手册.md)。
 
+多公式额外使用RecognitionBatch、RecognitionBatchImage、RecognitionRegion和RecognitionRegionAttempt保存批次、图片顺序、有序区域与历史尝试。原图上传后框选；短调度作业按需生成受控裁剪图，再在同一事务接受子识别任务、扣额、入队并关联尝试。识别执行沿用原队列，不依赖页面派发下一项。批次原图和区域图纳入文件引用检查。详见[调度与升级边界](MULTI_FORMULA_RECOGNITION.md)。
+
 ## 对话与导出链路
 
 会话绑定公式内容或作为自由对话创建。提问的 requestKey 标识一次提交；数据库保存轮次后入队。Worker 调用 AI，将进度持久化并递增快照版本。SSE 推送数据库会话快照，前端校验会话/轮次与版本；断开后有限重连和轮询补读。停止与结果提交也受状态、版本和执行权约束。
@@ -65,3 +67,21 @@ Formula 为用户可管理的条目，FormulaVersion 是内部不可变内容。
 ## 部署边界
 
 本地通过 Compose 启动 PostgreSQL、存储和可选 Python；Nuxt 与 Worker 在不同进程运行。生产使用 [compose.production.yaml](../compose.production.yaml)，Web 仅映射宿主回环地址，由现有 Nginx 提供 HTTPS。模型只读挂载，权重、凭据、数据库和文件数据独立于镜像。监控栈可单独启停，不默认把整套服务压入小内存服务器。
+
+区域检测由独立Python几何模块提供候选，Node负责鉴权、输入读取、限流和取消；用户确认后才进入批次。准备草稿存浏览器IndexedDB；服务端尝试记录持有实际输入文件引用，避免换图破坏历史输入。详见[多公式识别](MULTI_FORMULA_RECOGNITION.md)。
+
+公式管理的恢复凭据与Formula软删除在同一事务写入，批量操作使用有序行锁和快照预期；SQL触发器保证所有公式写入更新时间递增，防止旧请求在恢复后重新匹配。回收站由Vue Query管理。详见[公式管理与回收站](FORMULA_MANAGEMENT.md)。
+
+统一任务中心只读取四类任务摘要，不创建统一任务实体或新调度器；现有识别/批次/聊天/导出各自持有状态和执行权。停止复用批次及聊天接口，详情读写协议不变。详见[统一任务中心](TASK_CENTER.md)。
+
+## 学习闭环
+
+FormulaLearning承载独立学习资料，FormulaReviewEvent承载幂等评分回执，LearningQuestionTask承载生成快照和候选结果。前端草稿与Query远端状态分离，资料/评分共享父公式锁及修订检查。问答生成沿用ChatAdapter和现有pg-boss claim/恢复协议，不写ChatTurn或自动覆盖学习资料；CHAT额度及AI准入跨三类AI提交共享。见[学习闭环](LEARNING_LOOP.md)。
+
+## 文档快照与追加
+
+DocumentExportTask与DocumentExportItem冻结有序内容及文件引用，API只校验和入队；Worker复用队列执行权、资源租约与私有发布。转换模块独立负责公式、ZIP/XML及关系重映射，不访问数据库或调用AI。新旧导出共享准入，原导出协议保留，见[复制与文档导出](COPY_EXPORT.md)。
+
+## 轻量关联与推荐
+
+FormulaRelation仅保存双端关系和确认快照，不建立canonical根或同步资料；RecommendationTask冻结当前公式和已存学习资料，沿既有AI准入、额度、执行权和队列完成协议。候选保存复用账号手动创建锁及事务内创建，并使用确定性候选键幂等。详见[关联与推荐](FORMULA_INTELLIGENCE.md)。

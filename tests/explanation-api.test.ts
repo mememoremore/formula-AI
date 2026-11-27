@@ -124,9 +124,9 @@ async function api(
     body: body ? JSON.stringify(body) : undefined,
   })
 }
-async function completed() {
+async function completed(adapter = good) {
   const turn = await submitExplanation(db, boss, limits, input())
-  await consume(turn.id)
+  await consume(turn.id, adapter)
   return turn
 }
 
@@ -303,7 +303,18 @@ test('生成中停止不保存JSON；停止后仍保留失败历史', async () =
 })
 test('重新生成创建独立会话，旧解释可继续追问；版本更新不替换上下文', async () => {
   const a = await completed(),
-    b = await completed()
+    b = await completed({
+      ...good,
+      async *stream() {
+        yield {
+          text: JSON.stringify({
+            ...explanationFixture,
+            summary: '该公式为 $\\sin^{2}x+\\cos^{2}x=1$，适用于实数。三角恒等式的推导。',
+          }),
+          finishReason: 'stop',
+        }
+      },
+    })
   assert.notEqual(a.conversationId, b.conversationId)
   const current = await db.formula.findUniqueOrThrow({ where: { id: formulaId } })
   await appendFormulaVersion(db, {
@@ -335,7 +346,13 @@ test('重新生成创建独立会话，旧解释可继续追问；版本更新�
   assert.equal(snapshot.context?.id, versionId)
   assert.ok(snapshot.baseExplanation)
   const history = await readExplanationHistory(db, ownerId, formulaId, {})
-  assert.equal(history.items.find((v) => v.id === a.conversationId)?.status, 'COMPLETED')
+  const discussed = history.items.find((v) => v.id === a.conversationId)
+  const explained = history.items.find((v) => v.id === b.conversationId)
+
+  assert.equal(discussed?.status, 'COMPLETED')
+  assert.equal(discussed.title, '请继续解释条件')
+  assert.ok(discussed.updatedAt >= discussed.createdAt)
+  assert.equal(explained?.title, '三角恒等式的推导')
 })
 test('超过100条消息仍可访问基础解释，失败追问不进入Prompt', async () => {
   const turn = await completed()
@@ -501,4 +518,27 @@ test('迁移真实旧表数据兼容且事务失败整体回滚', async () => {
     await client.query('ROLLBACK').catch(() => {})
     await client.end()
   }
+})
+
+test('只能删除本人的已结束对话，删除同时移除消息和公式讨论记录', async () => {
+  const foreign = await db.conversation.create({ data: { ownerId: otherId, title: '别人的对话' } })
+  const turn = await submitExplanation(db, boss, limits, input())
+  const path = '/conversations/' + turn.conversationId
+
+  assert.equal((await api(path, 'DELETE', undefined, false)).status, 401)
+  assert.equal((await api('/conversations/' + foreign.id, 'DELETE')).status, 404)
+  assert.ok(await db.conversation.findUnique({ where: { id: foreign.id } }))
+  assert.equal((await api(path, 'DELETE')).status, 409)
+  await consume(turn.id)
+  assert.equal((await api(path, 'DELETE')).status, 204)
+  assert.equal((await api(path)).status, 404)
+  assert.equal(await db.chatMessage.count({ where: { conversationId: turn.conversationId } }), 0)
+  assert.equal(await db.chatTurn.count({ where: { conversationId: turn.conversationId } }), 0)
+  assert.equal(
+    (await readExplanationHistory(db, ownerId, formulaId, {})).items.some(
+      (item) => item.id === turn.conversationId,
+    ),
+    false,
+  )
+  assert.ok(await db.formula.findUnique({ where: { id: formulaId } }))
 })

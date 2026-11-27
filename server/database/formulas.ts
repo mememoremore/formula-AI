@@ -158,20 +158,5 @@ export async function appendFormulaVersion(db: PrismaClient, input: AppendVersio
   throw new Error('未能完成公式版本事务。')
 }
 
-/** Soft deletion hides a formula while preserving immutable versions and their historical links. */
-export async function softDeleteFormula(db: PrismaClient, ownerId: string, formulaId: string) {
-  if (!hasValidResourceIdentity(ownerId, formulaId)) return false
-  return db.$transaction(async (tx) => {
-    const formula = await tx.formula.findFirst({
-      where: { id: formulaId, ownerId },
-      select: { id: true, deletedAt: true },
-    })
-    if (!formula) return false
-    if (formula.deletedAt) return true
-    const result = await tx.formula.updateMany({
-      where: { id: formulaId, ownerId, deletedAt: null },
-      data: { deletedAt: new Date() },
-    })
-    return result.count === 1
-  })
-}
+/** Preserve immutable versions and historical links, with a bounded recovery window. */
+export { trashOneFormula as softDeleteFormula } from './formula-management'

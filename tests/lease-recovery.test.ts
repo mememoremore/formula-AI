@@ -46,14 +46,14 @@ afterEach(async () => {
 after(async () => {
   await Promise.all([db.$disconnect(), db2.$disconnect(), boss.stop()])
 })
-async function make(bound = false) {
+async function make(bound = false, purpose: 'DOCX_WRITE' | 'DOCX_IMPORT' = 'DOCX_WRITE') {
   const owner = await db.user.create({
     data: { email: `r15-${randomUUID()}@formula.test`, displayName: 'R15隔离租约' },
   })
   owners.push(owner.id)
   const lease = await reserveResource(db, {
     ownerId: owner.id,
-    purpose: 'DOCX_WRITE',
+    purpose,
     requestKey: randomUUID(),
     bytes: bytes.length,
   })
@@ -227,7 +227,8 @@ test('旧执行者在撤销后完成真实PUT，不能发布或让占用归零',
   assert.equal(row.fileId, f.file!.id)
 })
 test('独立进程重启继续剩余批次，不依赖用户GET或队列消费', async () => {
-  const rows = await Promise.all([make(), make(), make()])
+  // Exercise recovery across lease purposes without exceeding the two conversion permits.
+  const rows = await Promise.all([make(), make(), make(false, 'DOCX_IMPORT')])
   for (const row of rows) await expire(row.lease.id)
   const run = (batch: string) => {
     const result = spawnSync(

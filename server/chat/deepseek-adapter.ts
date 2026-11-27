@@ -22,7 +22,9 @@ export function createDeepSeekAdapter(settings: ChatSettings): ChatAdapter {
         timeout: 60_000,
         modelKwargs: {
           thinking: { type: 'disabled' },
-          ...(input.responseKind === 'FORMULA_EXPLANATION'
+          ...(input.responseKind === 'FORMULA_EXPLANATION' ||
+          input.responseKind === 'LEARNING_QUESTIONS' ||
+          input.responseKind === 'FORMULA_RECOMMENDATIONS'
             ? { response_format: { type: 'json_object' } }
             : {}),
         },
