@@ -20,6 +20,7 @@
   --color-info: #3a5c98;
   --color-info-soft: #eef3fc;
   --gradient-primary: linear-gradient(115deg, #8260fa, #6547ed);
+  --gradient-feature-card: linear-gradient(100deg, #f5efff, #ede5fc);
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;

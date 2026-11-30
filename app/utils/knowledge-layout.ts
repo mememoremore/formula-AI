@@ -1,5 +1,7 @@
 import type { GraphNode, GraphPosition, GraphRelation } from '#shared/schemas/knowledge-graph'
 
+export const knowledgeNodeWidth = 122
+
 /** Connected nodes stay together. Isolated nodes share a grid instead of taking one row each. */
 export function knowledgeLayout(nodes: GraphNode[], relations: GraphRelation[]) {
   const neighbors = new Map(nodes.map((node) => [node.id, [] as string[]]))
@@ -36,14 +38,17 @@ export function knowledgeLayout(nodes: GraphNode[], relations: GraphRelation[]) 
 
   for (const group of groups) {
     const columns = Math.max(2, Math.ceil(Math.sqrt(group.length)))
+    const connected = group !== isolated
+    const columnStep = knowledgeNodeWidth + (connected ? 120 : 42)
+    const rowStep = connected ? 104 : 92
 
     group.forEach((id, index) => {
       positions.set(id, {
-        x: (index % columns) * 164,
-        y: y + Math.floor(index / columns) * 92 + (index % 2) * 17,
+        x: (index % columns) * columnStep,
+        y: y + Math.floor(index / columns) * rowStep,
       })
     })
-    y += Math.ceil(group.length / columns) * 92 + 20
+    y += Math.ceil(group.length / columns) * rowStep + 20
   }
   return positions
 }

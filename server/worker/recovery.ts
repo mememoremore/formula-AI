@@ -1,5 +1,6 @@
 import { diagnostic, safeDiagnosticCode } from '../diagnostics/operations'
 import { reconcileChatCalls } from '../database/chat-calls'
+import { purgeExpiredKnowledgeSnapshots } from '../database/recycle-bin'
 import type { PrismaClient } from '../generated/prisma/client'
 import type { PgBoss } from 'pg-boss'
 import type { JobKind } from '../../shared/types/tasks'
@@ -57,6 +58,7 @@ export async function startTaskRecovery(
       'learning',
       'document',
       'recommendation',
+      'knowledge',
     ] as const) {
       if (isStopped()) break
       // pg-boss决定到期后重试/最终失败；业务恢复不自行估计任务寿命。
@@ -81,9 +83,11 @@ export async function startTaskRecovery(
               ? await db.learningQuestionTask.findMany(query)
               : kind === 'recommendation'
                 ? await db.recommendationTask.findMany(query)
-                : kind === 'document'
-                  ? await db.documentExportTask.findMany(query)
-                  : await db.exportTask.findMany(query)
+                : kind === 'knowledge'
+                  ? await db.knowledgeBuild.findMany(query)
+                  : kind === 'document'
+                    ? await db.documentExportTask.findMany(query)
+                    : await db.exportTask.findMany(query)
       if (!tasks.length) {
         delete cursors[kind]
         continue
@@ -119,6 +123,15 @@ export async function startTaskRecovery(
       if (tasks.length < options.batchSize) delete cursors[kind]
     }
     if (!isStopped()) callCursor = await reconcileChatCalls(db, options.batchSize, callCursor)
+    if (!isStopped()) {
+      await purgeExpiredKnowledgeSnapshots(db, options.batchSize).catch((error) =>
+        diagnostic('task.recovery', {
+          operation: 'task-recovery',
+          outcome: 'unconfirmed',
+          code: safeDiagnosticCode(error),
+        }),
+      )
+    }
     if (changed || unresolved)
       diagnostic('task.recovery', {
         operation: 'task-recovery',

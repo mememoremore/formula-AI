@@ -25,6 +25,7 @@ const cursorSchema = z.strictObject({
     'learning',
     'document',
     'recommendation',
+    'knowledge',
   ]),
   state: z.enum(taskCenterViews),
   id: z.string().regex(resourceIdPattern),
@@ -36,6 +37,7 @@ const cursorSchema = z.strictObject({
     'learning',
     'document',
     'recommendation',
+    'knowledge',
   ]),
   createdAt: z.iso.datetime(),
 })
@@ -104,6 +106,14 @@ function taskRows(owner: string, includeHidden = false) {
     FROM recommendation_tasks r JOIN formulas f ON f.id=r."formulaId" AND f."ownerId"=r."ownerId"
     WHERE r."ownerId"=${owner}::uuid AND f."deletedAt" IS NULL
     UNION ALL
+    SELECT k.id, 'knowledge', 'AI 图谱构建', k."createdAt",
+      CASE WHEN k."cancelledAt" IS NOT NULL THEN 'stopped'
+        WHEN k.status='QUEUED' THEN 'queued' WHEN k.status='PROCESSING' THEN 'running'
+        WHEN k.status='COMPLETED' THEN 'completed' WHEN k.completed>0 THEN 'partial' ELSE 'failed' END,
+      k."errorMessage",NULL::uuid,NULL::int,k.completed,
+      CASE WHEN k.status='FAILED' AND k."cancelledAt" IS NULL THEN 1 ELSE 0 END,k.total
+    FROM knowledge_builds k WHERE k."ownerId"=${owner}::uuid
+    UNION ALL
     SELECT d.id, 'document', d.title, d."createdAt",
       CASE d.status WHEN 'QUEUED' THEN 'queued' WHEN 'PROCESSING' THEN 'running' WHEN 'COMPLETED' THEN 'completed' ELSE 'failed' END,
       d."errorMessage",NULL::uuid,NULL::int,NULL::int,NULL::int,NULL::int
@@ -136,13 +146,15 @@ function item(row: TaskRow): TaskCenterItem {
         ? '/recognitions/' + row.id
         : row.kind === 'chat'
           ? '/ai/' + row.conversationId
-          : row.kind === 'recommendation'
-            ? '/?recommendationFormula=' + row.conversationId + '#recommendations'
-            : row.kind === 'learning'
-              ? '/formulas/' + row.conversationId + '#learning'
-              : row.kind === 'document'
-                ? '/document-exports/' + row.id
-                : '/exports/' + row.id
+          : row.kind === 'knowledge'
+            ? '/knowledge-graph?build=' + row.id
+            : row.kind === 'recommendation'
+              ? '/?recommendationFormula=' + row.conversationId + '#recommendations'
+              : row.kind === 'learning'
+                ? '/formulas/' + row.conversationId + '#learning'
+                : row.kind === 'document'
+                  ? '/document-exports/' + row.id
+                  : '/exports/' + row.id
   const stop: TaskCenterItem['stop'] =
     row.kind === 'batch' && ['queued', 'running', 'paused'].includes(row.status)
       ? { kind: 'batch', revision: row.revision! }
@@ -159,7 +171,7 @@ function item(row: TaskRow): TaskCenterItem {
     to,
     stop,
     progress:
-      row.kind === 'batch'
+      row.kind === 'batch' || row.kind === 'knowledge'
         ? { completed: row.completed!, failed: row.failed!, total: row.total! }
         : null,
   }

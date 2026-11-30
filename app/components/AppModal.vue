@@ -40,6 +40,7 @@ onMounted(() => {
     </div>
     <div v-if="containedScroll" class="modal-body"><slot /></div>
     <slot v-else />
+    <slot name="footer" />
   </dialog>
 </template>
 

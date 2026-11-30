@@ -18,10 +18,11 @@ export async function reserveUsage(
   ownerId: string,
   kind: UsageKind,
   limit: number,
+  day = usageDay(),
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000) throw new Error('每日额度配置无效。')
   const rows = await tx.$queryRaw<{ used: number }[]>`
-    INSERT INTO daily_usage ("ownerId", day, kind, used) VALUES (${ownerId}::uuid, ${usageDay()}::date, ${kind}::"UsageKind", 1)
+    INSERT INTO daily_usage ("ownerId", day, kind, used) VALUES (${ownerId}::uuid, ${day}::date, ${kind}::"UsageKind", 1)
     ON CONFLICT ("ownerId", day, kind) DO UPDATE SET used = daily_usage.used + 1
     WHERE daily_usage.used < ${limit} RETURNING used
   `

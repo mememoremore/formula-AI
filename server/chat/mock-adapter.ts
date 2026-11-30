@@ -1,12 +1,51 @@
 import { exactFormulaText } from '../../shared/schemas/formula-relations'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mockChatText } from '../services/mock-chat'
+import { z } from 'zod'
 import type { ChatAdapter } from './adapter'
 
 export const mockChatAdapter: ChatAdapter = {
   isMock: true,
   model: 'mock-chat-v1',
   async *stream(input, signal) {
+    if (input.responseKind === 'KNOWLEDGE_BUILD') {
+      const { focus, nodes } = z
+        .object({
+          focus: z.array(z.string()),
+          nodes: z.array(z.object({ id: z.string(), name: z.string() })),
+        })
+        .parse(JSON.parse(input.messages.at(-1)?.content ?? '{}'))
+      signal.throwIfAborted()
+      const attributes = nodes
+        .filter((node) => focus.includes(node.id))
+        .map((node) => ({
+          kind: 'attribute',
+          node: node.id,
+          name: '知识点',
+          value: '模拟关联：' + node.name,
+        }))
+      const source = nodes.find((node) => focus.includes(node.id))
+      const target = nodes.find((node) => node.id !== source?.id)
+      const relations =
+        source && target
+          ? [
+              {
+                kind: 'relation',
+                from: source.id,
+                to: target.id,
+                name: '模拟关联',
+                basis: '这是测试用的关联依据。',
+                direction: 'both',
+                attributes: [],
+              },
+            ]
+          : []
+      yield {
+        text: JSON.stringify({ candidates: [...attributes, ...relations] }),
+        finishReason: 'stop',
+      }
+      return
+    }
     const text =
       input.responseKind === 'FORMULA_EXPLANATION'
         ? JSON.stringify({

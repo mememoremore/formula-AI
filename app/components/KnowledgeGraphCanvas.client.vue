@@ -42,12 +42,10 @@ const flowEdges = computed<Edge[]>(() =>
     target: edge.to,
     label: edge.name,
     ariaLabel: '查看关系：' + edge.name,
-    type: 'straight',
+    type: 'knowledge',
     interactionWidth: 34,
     style: { stroke: '#aa97de', strokeWidth: 2 },
-    labelStyle: { fill: '#683fff', fontSize: 12 },
-    labelBgStyle: { fill: '#f0ebfc' },
-    labelBgBorderRadius: 5,
+
     markerEnd: edge.direction === 'none' ? undefined : marker,
     markerStart: edge.direction === 'both' ? marker : undefined,
   })),
@@ -138,7 +136,7 @@ defineExpose({ fit, toggleExpand })
         :fit-view="true"
         :fit-view-options="{ padding: 0.19, maxZoom: 1 }"
         :only-render-visible-elements="graph.nodes.length > 150"
-        attribution-position="bottom-left"
+        :pro-options="{ hideAttribution: true }"
         @init="initialize"
         @connect="connect"
         @node-click="pickNode"
@@ -146,6 +144,7 @@ defineExpose({ fit, toggleExpand })
         @node-drag-stop="moved"
       >
         <template #node-knowledge="node"><KnowledgeGraphFlowNode v-bind="node" /></template>
+        <template #edge-knowledge="edge"><KnowledgeGraphFlowEdge v-bind="edge" /></template>
         <Background variant="dots" :gap="15" color="#e9e0f5" />
       </VueFlow>
     </div>
@@ -172,7 +171,7 @@ defineExpose({ fit, toggleExpand })
 }
 .graph-viewport,
 .graph-empty {
-  height: clamp(228px, 33vh, 305px);
+  height: var(--graph-content-height);
   margin: 0;
   border-block: 1px solid var(--color-border);
   background: #fcfaff;

@@ -206,7 +206,7 @@ const personal = [
   padding: 15px 18px 15px 16px;
   border: 1px solid #e3daf5;
   border-radius: 16px;
-  background: linear-gradient(100deg, var(--color-surface) 32%, #f0eaff);
+  background: var(--gradient-feature-card);
   box-shadow: 0 3px 9px #4329810d;
 }
 .review-copy {

@@ -25,6 +25,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   close: []
+  formulaSaved: []
   category: [node: GraphNode]
   arm: [id: string]
   inspect: [id: string]
@@ -69,6 +70,36 @@ const title = computed(() => {
   if (props.kind === 'relation') return props.relation ? '关系详情' : '添加关系'
   return props.node?.kind === 'category' ? '分类详情' : '公式属性'
 })
+const formulaNode = computed(() =>
+  props.kind === 'node' && props.node?.kind === 'formula' ? props.node : undefined,
+)
+const formulaOverview = ref<HTMLElement>()
+const formulaEditor = ref<HTMLElement>()
+const overviewHeight = ref<number>()
+
+watch(
+  formulaOverview,
+  (element, _, onCleanup) => {
+    if (!element) return
+
+    const measure = () => {
+      overviewHeight.value = element.offsetHeight
+    }
+    const observer = new ResizeObserver(measure)
+
+    measure()
+    observer.observe(element)
+    onCleanup(() => observer.disconnect())
+  },
+  { flush: 'post' },
+)
+
+async function editFormulaAttributes() {
+  editFields.value = true
+  await nextTick()
+  formulaEditor.value?.scrollIntoView({ block: 'start' })
+}
+
 const memberScope = computed(() => (props.node?.kind === 'category' ? props.node.scope : undefined))
 const memberQuery = useQuery(
   {
@@ -162,7 +193,20 @@ function removeSelected() {
 <template>
   <component
     :is="kind === 'list' ? 'div' : AppModal"
-    v-bind="kind === 'list' ? {} : { open: true, sheet: true, containedScroll: true, title }"
+    v-bind="
+      kind === 'list'
+        ? {}
+        : {
+            open: true,
+            sheet: true,
+            containedScroll: true,
+            title,
+            class: { 'formula-attributes-sheet': formulaNode },
+            style: overviewHeight
+              ? { '--formula-overview-height': overviewHeight + 'px' }
+              : undefined,
+          }
+    "
     @close="!busy && emit('close')"
   >
     <div class="graph-details">
@@ -192,20 +236,21 @@ function removeSelected() {
             @change="confirmingRemove = false"
           />
           <button type="button" @click="emit('inspect', edge.id)">
-            <strong>{{ edge.name }}</strong>
-            <small>
-              {{ nodesById.get(edge.from) }}
-              {{ edge.direction === 'both' ? '↔' : edge.direction === 'forward' ? '→' : '·' }}
-              {{ nodesById.get(edge.to) }}
-            </small>
+            <span>{{ nodesById.get(edge.from) }}</span>
+            <span class="relation-list-label">
+              <span aria-hidden="true">↓</span>
+              <strong>{{ edge.name }}</strong>
+            </span>
+            <span>{{ nodesById.get(edge.to) }}</span>
           </button>
         </div>
       </template>
 
       <template v-else-if="kind === 'node' && node">
-        <h3>{{ node.label }}</h3>
-        <template v-if="node.kind === 'formula'">
-          <div class="formula-inset"><MathFormula :latex="node.latex" /></div>
+        <div v-if="node.kind === 'formula'" ref="formulaOverview" class="formula-overview">
+          <h3>{{ node.label }}</h3>
+          <div class="formula-inset"><MathFormula :latex="node.latex" :display="false" /></div>
+          <KnowledgeGraphFormulaSource :formula="node" @saved="emit('formulaSaved')" />
           <dl class="detail-fields">
             <div>
               <dt>所属分类</dt>
@@ -224,8 +269,9 @@ function removeSelected() {
               <dd>{{ masteryLabels[node.mastery] ?? '不熟悉' }}</dd>
             </div>
           </dl>
-        </template>
+        </div>
         <template v-else>
+          <h3>{{ node.label }}</h3>
           <p class="detail-muted">{{ node.count }} 条公式</p>
           <p v-if="memberQuery.isPending.value" class="detail-muted" role="status">
             正在读取成员公式…
@@ -242,7 +288,16 @@ function removeSelected() {
                 <MathFormula :latex="member.latex" :display="false" />
                 <dl v-if="member.attributes.length" class="detail-fields">
                   <div v-for="item in member.attributes" :key="item.name">
-                    <dt>{{ item.name }}</dt>
+                    <dt>
+                      {{ item.name }}
+                      <small
+                        v-if="
+                          node?.aiAttributeKeys?.includes(item.name.normalize('NFC').toLowerCase())
+                        "
+                      >
+                        · AI 生成
+                      </small>
+                    </dt>
                     <dd><ChatMessageContent :content="item.value" /></dd>
                   </div>
                 </dl>
@@ -306,7 +361,7 @@ function removeSelected() {
           </div>
           <div>
             <dt>来源</dt>
-            <dd>{{ relation.origin === 'ai' ? 'AI 补充' : '手动建立' }}</dd>
+            <dd>{{ relation.origin === 'ai' ? 'AI 生成，建议核对' : '手动建立' }}</dd>
           </div>
           <div v-if="relation.contentChanged">
             <dt>核对状态</dt>
@@ -316,7 +371,7 @@ function removeSelected() {
       </template>
 
       <template v-if="kind !== 'list'">
-        <template v-if="editFields">
+        <div v-if="editFields" ref="formulaEditor" class="attribute-editor">
           <div v-for="(_, index) in attributes" :key="index" class="custom-property">
             <input
               v-model="attributes[index]!.name"
@@ -345,14 +400,30 @@ function removeSelected() {
           >
             ＋ 添加属性
           </button>
-        </template>
+        </div>
+        <section v-else-if="formulaNode && attributes.length" class="formula-knowledge">
+          <h4>知识点</h4>
+          <dl>
+            <div v-for="item in attributes" :key="item.name">
+              <dt>{{ item.name }}</dt>
+              <dd><ChatMessageContent :content="item.value" /></dd>
+            </div>
+          </dl>
+        </section>
         <dl v-else-if="attributes.length" class="detail-fields">
           <div v-for="item in attributes" :key="item.name">
-            <dt>{{ item.name }}</dt>
+            <dt>
+              {{ item.name }}
+              <small
+                v-if="node?.aiAttributeKeys?.includes(item.name.normalize('NFC').toLowerCase())"
+              >
+                · AI 生成
+              </small>
+            </dt>
             <dd><ChatMessageContent :content="item.value" /></dd>
           </div>
         </dl>
-        <div class="detail-actions">
+        <div v-if="!formulaNode" class="detail-actions">
           <button
             v-if="node?.kind === 'category' && !editFields"
             type="button"
@@ -361,13 +432,7 @@ function removeSelected() {
           >
             查看分类图谱
           </button>
-          <NuxtLink
-            v-if="node?.kind === 'formula' && !editFields"
-            class="detail-button primary"
-            :to="'/formulas/' + node.formulaId"
-          >
-            公式与学习笔记
-          </NuxtLink>
+
           <button
             v-if="editing && node && !editFields"
             type="button"
@@ -400,10 +465,137 @@ function removeSelected() {
         {{ fieldError || feedback }}
       </p>
     </div>
+    <template v-if="formulaNode" #footer>
+      <div class="formula-sheet-actions">
+        <template v-if="!editFields">
+          <button v-if="editing" type="button" class="detail-button" @click="editFormulaAttributes">
+            编辑属性
+          </button>
+          <NuxtLink class="detail-button primary" :to="'/formulas/' + formulaNode.formulaId">
+            公式与学习笔记
+          </NuxtLink>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="detail-button primary"
+          :disabled="busy || !dirty"
+          @click="emitSave"
+        >
+          保存
+        </button>
+      </div>
+    </template>
   </component>
 </template>
 
 <style scoped>
+dialog.formula-attributes-sheet[open] {
+  height: min(
+    78dvh,
+    calc(var(--formula-overview-height, 320px) + 125px + env(safe-area-inset-bottom))
+  );
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+}
+.formula-attributes-sheet :deep(.modal-heading) {
+  margin-bottom: 2px;
+}
+.formula-attributes-sheet :deep(.modal-heading h2) {
+  color: #776487;
+  font-size: 13px;
+  font-weight: 600;
+}
+.formula-attributes-sheet :deep(.modal-heading .icon-button) {
+  width: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f4f0fa;
+  color: #776487;
+}
+.formula-attributes-sheet :deep(.modal-body) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.formula-attributes-sheet .graph-details {
+  padding-bottom: 10px;
+}
+.formula-attributes-sheet .graph-details h3 {
+  font-size: 18px;
+}
+.formula-attributes-sheet .detail-fields > div {
+  padding-block: 12px;
+}
+.formula-attributes-sheet .detail-fields dt {
+  color: #776487;
+  font-weight: 600;
+}
+.formula-attributes-sheet .detail-fields dd {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.formula-overview,
+.attribute-editor {
+  display: grid;
+  gap: 12px;
+}
+.formula-overview {
+  min-width: 0;
+}
+.formula-knowledge h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.formula-knowledge dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.formula-knowledge dl > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #eee9f5;
+  border-radius: 9px;
+  background: #faf8fd;
+}
+.formula-knowledge dt {
+  color: #776487;
+  font-size: 13px;
+  font-weight: 600;
+}
+.formula-knowledge dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.formula-sheet-actions {
+  display: grid;
+  flex-shrink: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #eee9f5;
+}
+.formula-sheet-actions .detail-button {
+  justify-content: center;
+  border: 0;
+  background: #efe9fa;
+  color: #7a63bf;
+  font-size: 13px;
+  font-weight: 600;
+}
+.formula-sheet-actions .detail-button.primary {
+  background: #947ce1;
+  color: #fff;
+}
+.formula-attributes-sheet .formula-inset {
+  padding: 8px 10px;
+  background: #f8f6fb;
+  text-align: left;
+}
 .graph-details {
   display: grid;
   gap: 12px;
@@ -479,23 +671,37 @@ function removeSelected() {
 }
 .relation-list-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  border-bottom: 1px solid #eee9f5;
+  padding: 2px 10px;
+  border: 1px solid #eee9f5;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.relation-list-row input {
+  margin: 12px 0 0;
 }
 .relation-list-row button {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   flex: 1;
+  min-width: 0;
   text-align: left;
-  padding: 9px 4px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: inherit;
-  font: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
-.relation-list-row small {
-  color: var(--color-muted);
+.relation-list-label {
+  display: flex;
+  gap: 8px;
+  color: #7a63bf;
+  font-size: 13px;
+}
+.relation-list-label strong {
+  font-weight: 550;
 }
 .member-details {
   border-top: 1px solid #eee9f5;

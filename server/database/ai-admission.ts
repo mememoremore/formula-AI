@@ -8,18 +8,28 @@ export async function lockAiAdmission(tx: Prisma.TransactionClient) {
 
 export async function assertAiAdmission(tx: Prisma.TransactionClient, ownerId: string) {
   const active = { status: { in: ['QUEUED', 'PROCESSING'] as ('QUEUED' | 'PROCESSING')[] } }
-  const [chat, learning, recommendation, ownerChat, ownerLearning, ownerRecommendation] =
-    await Promise.all([
-      tx.chatTurn.count({ where: active }),
-      tx.learningQuestionTask.count({ where: active }),
-      tx.recommendationTask.count({ where: active }),
-      tx.chatTurn.count({ where: { ...active, ownerId } }),
-      tx.learningQuestionTask.count({ where: { ...active, ownerId } }),
-      tx.recommendationTask.count({ where: { ...active, ownerId } }),
-    ])
+  const [
+    chat,
+    learning,
+    recommendation,
+    knowledge,
+    ownerChat,
+    ownerLearning,
+    ownerRecommendation,
+    ownerKnowledge,
+  ] = await Promise.all([
+    tx.chatTurn.count({ where: active }),
+    tx.learningQuestionTask.count({ where: active }),
+    tx.recommendationTask.count({ where: active }),
+    tx.knowledgeBuild.count({ where: active }),
+    tx.chatTurn.count({ where: { ...active, ownerId } }),
+    tx.learningQuestionTask.count({ where: { ...active, ownerId } }),
+    tx.recommendationTask.count({ where: { ...active, ownerId } }),
+    tx.knowledgeBuild.count({ where: { ...active, ownerId } }),
+  ])
   if (
-    chat + learning + recommendation >= 16 ||
-    ownerChat + ownerLearning + ownerRecommendation >= 2
+    chat + learning + recommendation + knowledge >= 16 ||
+    ownerChat + ownerLearning + ownerRecommendation + ownerKnowledge >= 2
   )
     throw new WorkspaceError(429, 'AI任务较多，请等待已有任务完成后重试。')
 }

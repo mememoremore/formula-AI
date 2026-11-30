@@ -21,7 +21,12 @@ export interface FormulaContext {
 }
 
 export interface ChatRequest {
-  responseKind?: 'TEXT' | 'FORMULA_EXPLANATION' | 'LEARNING_QUESTIONS' | 'FORMULA_RECOMMENDATIONS'
+  responseKind?:
+    | 'TEXT'
+    | 'FORMULA_EXPLANATION'
+    | 'LEARNING_QUESTIONS'
+    | 'FORMULA_RECOMMENDATIONS'
+    | 'KNOWLEDGE_BUILD'
   promptVersion?: string | null
   baseExplanation?: { question: string; answer: string }
   formula?: FormulaContext

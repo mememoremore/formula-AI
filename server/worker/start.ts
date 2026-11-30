@@ -1,3 +1,4 @@
+import { processKnowledgeBuild } from './knowledge-build'
 import { processFormulaRecommendations } from './formula-recommendations'
 import { processRecognitionBatch } from './recognition-batches'
 import { defaultUsageLimits, type UsageLimits } from '../database/usage'
@@ -44,6 +45,9 @@ export async function registerWorkers(
   )
   await boss.work<JobPayload, void, typeof options>(queues.learning, options, async (jobs) => {
     for (const job of jobs) await processLearningQuestions(db, boss, job, chatAdapter)
+  })
+  await boss.work<JobPayload, void, typeof options>(queues.knowledge, options, async (jobs) => {
+    for (const job of jobs) await processKnowledgeBuild(db, boss, job, chatAdapter, limits)
   })
   await boss.work<JobPayload, void, typeof options>(queues.document, options, async (jobs) => {
     for (const job of jobs) await processDocumentExport(db, boss, store, job)

@@ -20,6 +20,7 @@ const connecting = ref(false)
 const managing = ref(false)
 const toolsMenu = ref<HTMLDetailsElement>()
 const canvas = useTemplateRef('canvas')
+const aiPanel = useTemplateRef('aiPanel')
 const source = ref<string | null>(null)
 const panel = ref<{ kind: 'node'; node: string } | { kind: 'relation'; from: string; to: string }>()
 const feedback = ref('')
@@ -142,6 +143,11 @@ function setMode(next: 'map' | 'list') {
 
 function closeTools() {
   if (toolsMenu.value) toolsMenu.value.open = false
+}
+
+function showBuildHistory() {
+  closeTools()
+  aiPanel.value?.showHistory()
 }
 
 function startLayout() {
@@ -285,6 +291,10 @@ function relationNodes(edge?: GraphRelation) {
             <AppIcon name="download" :size="15" />
             导出图谱
           </button>
+          <button type="button" @click="showBuildHistory">
+            <AppIcon name="sparkles" :size="15" />
+            AI 构建记录
+          </button>
         </div>
       </details>
     </PageHeader>
@@ -381,13 +391,14 @@ function relationNodes(edge?: GraphRelation) {
       <button
         v-else
         type="button"
-        class="button button-primary"
+        class="button graph-add"
         :disabled="graph.nodes.length < 2 || busy"
         @click="armNode()"
       >
         <AppIcon name="plus" :size="17" />
         添加关系
       </button>
+      <KnowledgeGraphAi ref="aiPanel" :owner-id="ownerId" @changed="graphQuery.refetch()" />
     </div>
 
     <p v-if="feedback && !panel" class="graph-feedback" role="alert">{{ feedback }}</p>
@@ -404,6 +415,7 @@ function relationNodes(edge?: GraphRelation) {
       :busy="busy"
       :feedback="feedback"
       @close="closePanel"
+      @formula-saved="graphQuery.refetch()"
       @category="openCategory"
       @arm="armNode"
       @inspect="inspectRelation"
@@ -472,34 +484,61 @@ function relationNodes(edge?: GraphRelation) {
   opacity: 0.5;
 }
 .graph-heading,
-.graph-status,
-.graph-actions {
+.graph-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 .graph-heading {
-  padding: 9px 10px 9px 12px;
+  padding: 4px 8px 4px 12px;
 }
 .graph-heading :deep(.select-select) {
   max-width: 59%;
+  min-width: 0;
 }
 .graph-heading :deep(.select-trigger) {
-  min-height: 44px;
-  padding: 4px 6px 4px 0;
+  min-height: 38px;
+  padding: 2px 6px 2px 0;
   border: 0;
   background: transparent;
   font-weight: 650;
 }
+.graph-heading :deep(.select-trigger .app-icon) {
+  flex-shrink: 0;
+  transform: rotate(0);
+  transition: transform 160ms ease;
+}
+.graph-heading :deep(.select-trigger[aria-expanded='true'] .app-icon) {
+  transform: rotate(90deg);
+}
+.graph-heading :deep(.select-menu) {
+  right: auto;
+  width: max-content;
+  min-width: 9rem;
+  max-width: 14rem;
+}
+.graph-heading :deep(.select-menu li span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-heading :deep(.select-menu li .app-icon) {
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-heading :deep(.select-trigger .app-icon) {
+    transition: none;
+  }
+}
 .graph-switch {
   display: flex;
-  padding: 3px;
+  padding: 2px;
   border-radius: 9px;
   background: var(--color-background);
 }
 .graph-switch button {
-  min-height: 38px;
+  min-height: 32px;
   padding: 0 9px;
   border: 0;
   border-radius: 7px;
@@ -516,6 +555,8 @@ function relationNodes(edge?: GraphRelation) {
   box-shadow: 0 1px 4px rgb(46 35 90 / 8%);
 }
 .graph-card {
+  --graph-content-height: clamp(284px, 41svh, 384px);
+
   min-width: 0;
   border: 1px solid #e8e2f3;
   border-radius: 17px;
@@ -537,7 +578,8 @@ function relationNodes(edge?: GraphRelation) {
   padding: 8px 12px;
 }
 .graph-list {
-  min-height: 151px;
+  height: var(--graph-content-height);
+  overflow-y: auto;
   padding: 10px 12px;
   border-block: 1px solid var(--color-border);
 }
@@ -547,16 +589,30 @@ function relationNodes(edge?: GraphRelation) {
   min-height: 40px;
 }
 .graph-actions {
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
-.graph-actions .button {
-  display: inline-flex;
-  align-items: center;
+.graph-add {
+  color: #7a63bf;
+  background: #efe9fa;
+}
+.graph-actions > .button,
+.graph-actions :deep(.graph-ai-trigger) {
   gap: 5px;
-  min-height: 44px;
-  padding: 0 13px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
   border-radius: 10px;
   font-size: 13px;
+  font-weight: 600;
+}
+.graph-actions :deep(.graph-ai-trigger) {
+  background: #947ce1;
+  box-shadow: none;
+}
+.graph-actions :deep(.graph-ai-trigger:hover:not(:disabled)) {
+  background: #9d88e6;
 }
 .graph-cancel {
   background: var(--color-surface);

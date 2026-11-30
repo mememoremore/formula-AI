@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { GraphNode, GraphRelation } from '../shared/schemas/knowledge-graph'
-import { knowledgeLayout } from '../app/utils/knowledge-layout'
+import { knowledgeLayout, knowledgeNodeWidth } from '../app/utils/knowledge-layout'
 
 describe('knowledge graph layout', () => {
   for (const count of [10, 100, 500]) {
@@ -30,6 +30,10 @@ describe('knowledge graph layout', () => {
 
       const positions = knowledgeLayout(nodes, relations)
       expect(positions.size).toBe(count)
+      expect(positions.get(nodes[1]!.id)!.y).toBe(positions.get(nodes[0]!.id)!.y)
+      expect(
+        positions.get(nodes[1]!.id)!.x - positions.get(nodes[0]!.id)!.x - knowledgeNodeWidth,
+      ).toBeGreaterThanOrEqual(100)
       expect(new Set([...positions.values()].map(({ x, y }) => x + ',' + y)).size).toBe(count)
       expect(positions.get(nodes[5]!.id)!.y).toBeGreaterThan(positions.get(nodes[4]!.id)!.y)
       expect(knowledgeLayout(nodes, relations)).toEqual(positions)

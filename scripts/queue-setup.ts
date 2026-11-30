@@ -5,7 +5,7 @@ try {
   await boss.start()
   await installQueues(boss)
   console.log(
-    'pg-boss 结构、识别、聊天、导出、学习问答、公式推荐、组合文档与多公式调度队列已就绪。',
+    'pg-boss 结构、识别、聊天、导出、学习问答、公式推荐、组合文档、多公式调度与知识图谱构建队列已就绪。',
   )
 } finally {
   await boss.stop()

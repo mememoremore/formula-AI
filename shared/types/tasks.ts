@@ -1,5 +1,6 @@
 export type JobStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
-export type JobKind = 'recognition' | 'chat' | 'export' | 'learning' | 'document' | 'recommendation'
+export type JobKind =
+  'recognition' | 'chat' | 'export' | 'learning' | 'document' | 'recommendation' | 'knowledge'
 export interface TaskState {
   id: string
   status: JobStatus

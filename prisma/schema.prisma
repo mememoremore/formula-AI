@@ -96,6 +96,7 @@ model User {
   resourceLeases     ResourceLease[]
   recognitionBatches RecognitionBatch[]
   knowledgeNodes     KnowledgeNode[]
+  knowledgeBuilds    KnowledgeBuild[]
 
   @@map("users")
 }
@@ -858,22 +859,24 @@ model RecommendationTask {
 }
 
 model KnowledgeNode {
-  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId     String  @db.Uuid
-  key         String  @db.VarChar(40)
-  formulaId   String? @db.Uuid
-  categoryId  String? @db.Uuid
-  attributes  Json    @default("[]")
-  layoutScope String? @db.VarChar(40)
-  x           Float?
-  y           Float?
-  revision    Int     @default(1)
+  aiAttributeKeys         String[] @default([])
+  suppressedAttributeKeys String[] @default([])
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId                 String   @db.Uuid
+  key                     String   @db.VarChar(40)
+  formulaId               String?  @db.Uuid
+  categoryId              String?  @db.Uuid
+  attributes              Json     @default("[]")
+  layoutScope             String?  @db.VarChar(40)
+  x                       Float?
+  y                       Float?
+  revision                Int      @default(1)
 
-  owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  formula      Formula?        @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
-  category     Category?       @relation(fields: [categoryId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
-  sent         KnowledgeEdge[] @relation("KnowledgeSource")
-  received     KnowledgeEdge[] @relation("KnowledgeTarget")
+  owner    User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  formula  Formula?        @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  category Category?       @relation(fields: [categoryId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  sent     KnowledgeEdge[] @relation("KnowledgeSource")
+  received KnowledgeEdge[] @relation("KnowledgeTarget")
 
   @@unique([ownerId, key])
   @@unique([id, ownerId])
@@ -905,4 +908,53 @@ model KnowledgeEdge {
   @@index([sourceId, ownerId])
   @@index([targetId, ownerId])
   @@map("knowledge_edges")
+}
+
+model KnowledgeBuild {
+  id           String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String                 @db.Uuid
+  owner        User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requestKey   String                 @db.Uuid
+  queueJobId   String?                @unique @db.Uuid
+  status       RecognitionStatus      @default(QUEUED)
+  cancelledAt  DateTime?              @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @db.Timestamptz(3)
+  startedAt    DateTime?              @db.Timestamptz(3)
+  finishedAt   DateTime?              @db.Timestamptz(3)
+  attemptCount Int                    @default(0)
+  maxAttempts  Int                    @default(3)
+  errorMessage String?
+  mode         String
+  plan         Json
+  fingerprint  Json
+  total        Int
+  completed    Int                    @default(0)
+  added        Int                    @default(0)
+  skipped      Int                    @default(0)
+  undoneAt     DateTime?              @db.Timestamptz(3)
+  changes      KnowledgeBuildChange[]
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt])
+  @@map("knowledge_builds")
+}
+
+model KnowledgeBuildChange {
+  appliedRevision Int?
+  beforeOrigin    String?
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId         String         @db.Uuid
+  build           KnowledgeBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  scope           String
+  targetKey       String
+  status          String
+  before          Json
+  after           Json
+  stamps          Json
+  revision        Int            @default(1)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@unique([buildId, targetKey])
+  @@index([buildId, status])
+  @@map("knowledge_build_changes")
 }

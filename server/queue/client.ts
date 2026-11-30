@@ -8,6 +8,7 @@ export const queues = {
   learning: 'formula-learning-questions',
   recommendation: 'formula-recommendation',
   document: 'formula-document-export',
+  knowledge: 'formula-knowledge-build',
 } as const
 export const batchQueue = 'formula-recognition-batch'
 export const installedQueues = [...Object.values(queues), batchQueue]

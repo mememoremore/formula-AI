@@ -104,7 +104,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOutside))
         @pointerdown.prevent
         @click="choose(index)"
       >
-        {{ option.label }}
+        <span>{{ option.label }}</span>
         <AppIcon v-if="model === option.value" name="check" :size="15" />
       </li>
     </ul>

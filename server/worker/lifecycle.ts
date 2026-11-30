@@ -56,6 +56,7 @@ export async function beginAttempt(db: PrismaClient, kind: JobKind, job: Running
       return (await tx.learningQuestionTask.updateMany({ where, data })).count > 0
     if (kind === 'recommendation')
       return (await tx.recommendationTask.updateMany({ where, data })).count > 0
+    if (kind === 'knowledge') return (await tx.knowledgeBuild.updateMany({ where, data })).count > 0
     if (kind === 'document')
       return (await tx.documentExportTask.updateMany({ where, data })).count > 0
     return (await tx.exportTask.updateMany({ where, data })).count > 0

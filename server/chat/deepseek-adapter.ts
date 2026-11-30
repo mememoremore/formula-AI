@@ -24,7 +24,8 @@ export function createDeepSeekAdapter(settings: ChatSettings): ChatAdapter {
           thinking: { type: 'disabled' },
           ...(input.responseKind === 'FORMULA_EXPLANATION' ||
           input.responseKind === 'LEARNING_QUESTIONS' ||
-          input.responseKind === 'FORMULA_RECOMMENDATIONS'
+          input.responseKind === 'FORMULA_RECOMMENDATIONS' ||
+          input.responseKind === 'KNOWLEDGE_BUILD'
             ? { response_format: { type: 'json_object' } }
             : {}),
         },

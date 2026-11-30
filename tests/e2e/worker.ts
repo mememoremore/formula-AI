@@ -1,3 +1,5 @@
+import { defaultUsageLimits } from '../../server/database/usage'
+import { processKnowledgeBuild } from '../../server/worker/knowledge-build'
 import { processFormulaRecommendations } from '../../server/worker/formula-recommendations'
 import { processLearningQuestions } from '../../server/worker/learning-questions'
 import { mockChatAdapter } from '../../server/chat/mock-adapter'
@@ -72,6 +74,10 @@ await boss.work<JobPayload, void, typeof options>(queues.recognition, options, a
         }
       },
     })
+})
+await boss.work<JobPayload, void, typeof options>(queues.knowledge, options, async (jobs) => {
+  for (const job of jobs)
+    await processKnowledgeBuild(db, boss, job, mockChatAdapter, defaultUsageLimits)
 })
 await boss.work<JobPayload, void, typeof options>(queues.recommendation, options, async (jobs) => {
   for (const job of jobs) await processFormulaRecommendations(db, boss, job, mockChatAdapter)

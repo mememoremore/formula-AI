@@ -56,6 +56,10 @@ async function hasCompletedResult(
     const parsed = learningQuestionsSchema.safeParse(task?.questions)
     return parsed.success && parsed.data.length === 3
   }
+  if (kind === 'knowledge') {
+    const build = await tx.knowledgeBuild.findFirst({ where: { id, ownerId } })
+    return Boolean(build && build.completed === build.total)
+  }
   if (kind === 'document')
     return Boolean(
       await tx.documentExportTask.findFirst({
@@ -115,6 +119,7 @@ export async function reconcileTask(
           await bumpChatTurn(tx, ownerId, id)
         } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
         else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
+        else if (kind === 'knowledge') await tx.knowledgeBuild.updateMany({ where, data })
         else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })
         else await tx.exportTask.updateMany({ where, data })
         return 'changed'
@@ -136,6 +141,7 @@ export async function reconcileTask(
           await bumpChatTurn(tx, ownerId, id)
         } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
         else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
+        else if (kind === 'knowledge') await tx.knowledgeBuild.updateMany({ where, data })
         else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })
         else await tx.exportTask.updateMany({ where, data })
         return 'changed'

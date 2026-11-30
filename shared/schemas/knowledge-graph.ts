@@ -74,6 +74,7 @@ type NodeBase = {
   label: string
   position: GraphPosition | null
   attributes: GraphAttribute[]
+  aiAttributeKeys?: string[]
   revision: number | null
 }
 
@@ -83,6 +84,8 @@ export type GraphNode = NodeBase &
     | {
         kind: 'formula'
         formulaId: string
+        versionId: string
+        storedTitle: string
         category: string
         latex: string
         conditions: string

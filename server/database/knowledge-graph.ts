@@ -61,7 +61,20 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
 
   const source: Unpositioned[] = []
   const stamps = new Map<string, string>()
+  const analysisStamps = new Map<string, string>()
   if (scope === 'categories') {
+    const members = await tx.formula.findMany({
+      where: { ownerId, deletedAt: null },
+      select: { id: true, categoryId: true },
+      orderBy: { id: 'asc' },
+    })
+    const membership = new Map<string, string[]>()
+    for (const formula of members) {
+      const category = formula.categoryId ?? 'uncategorized'
+      const ids = membership.get(category) ?? []
+      ids.push(formula.id)
+      membership.set(category, ids)
+    }
     for (const category of categories) {
       const id = 'c:' + category.id
       source.push({
@@ -72,6 +85,7 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
         count: category.count,
       })
       stamps.set(id, graphStamp(category))
+      analysisStamps.set(id, graphStamp(membership.get(category.id) ?? []))
     }
   } else {
     const formulas = await tx.formula.findMany({
@@ -101,7 +115,7 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
         conditions: formula.learning?.conditions ?? '',
         mastery: formula.learning?.mastery ?? 'unfamiliar',
       }
-      source.push(node)
+      source.push({ ...node, versionId: version.id, storedTitle: formula.title })
       stamps.set(id, graphStamp([node, scope, version.id]))
     }
   }
@@ -123,9 +137,19 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
   const metadata = new Map(stored.map((node) => [node.key, node]))
   const nodes: GraphNode[] = source.map((node) => {
     const row = metadata.get(node.id)
+    const attributes = row ? graphAttributesSchema.parse(row.attributes) : []
+    const aiAttributeKeys = row?.aiAttributeKeys ?? []
+    const manualAttributes = attributes.filter(
+      (item) => !aiAttributeKeys.includes(item.name.normalize('NFC').toLowerCase()),
+    )
+    analysisStamps.set(
+      node.id,
+      graphStamp([stamps.get(node.id), analysisStamps.get(node.id), manualAttributes]),
+    )
     return {
       ...node,
-      attributes: row ? graphAttributesSchema.parse(row.attributes) : [],
+      attributes,
+      aiAttributeKeys,
       revision: row?.revision ?? null,
       position:
         row?.layoutScope === scope && row.x !== null && row.y !== null
@@ -153,7 +177,7 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
     })),
   }
 
-  return { view, stamps }
+  return { view, stamps, analysisStamps }
 }
 
 export function readKnowledgeGraph(db: PrismaClient, ownerId: string, scope: GraphScope) {
@@ -202,10 +226,29 @@ export function writeKnowledgeGraph(
           if (node.revision !== command.revision) conflict()
 
           const row = await ensureKnowledgeNode(tx, ownerId, node)
+          const oldAttributes = new Map(
+            node.attributes.map((item) => [item.name.normalize('NFC').toLowerCase(), item]),
+          )
+          const newAttributes = new Map(
+            command.attributes.map((item) => [item.name.normalize('NFC').toLowerCase(), item]),
+          )
+          const aiAttributeKeys = row.aiAttributeKeys.filter(
+            (key) =>
+              graphStamp(oldAttributes.get(key) ?? null) ===
+              graphStamp(newAttributes.get(key) ?? null),
+          )
+          const suppressedAttributeKeys = [
+            ...new Set([
+              ...row.suppressedAttributeKeys,
+              ...[...oldAttributes.keys()].filter((key) => !newAttributes.has(key)),
+            ]),
+          ].filter((key) => !newAttributes.has(key))
           await tx.knowledgeNode.update({
             where: { id: row.id },
             data: {
               attributes: command.attributes,
+              aiAttributeKeys,
+              suppressedAttributeKeys,
               revision: { increment: 1 },
             },
           })

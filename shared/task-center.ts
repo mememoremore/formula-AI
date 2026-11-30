@@ -8,6 +8,7 @@ export const taskCenterKinds = [
   'export',
   'learning',
   'recommendation',
+  'knowledge',
   'document',
 ] as const
 export const taskCenterViews = ['all', 'active', 'attention', 'open', 'outputs'] as const
@@ -59,6 +60,7 @@ export const taskCenterKindLabels: Record<TaskCenterKind, string> = {
   export: 'Word导出',
   learning: '学习问答',
   recommendation: '公式推荐',
+  knowledge: 'AI 图谱构建',
   document: '文档导出',
 }
 

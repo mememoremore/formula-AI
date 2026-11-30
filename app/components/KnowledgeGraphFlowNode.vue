@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Handle, Position } from '@xyflow/vue'
 import type { GraphNode } from '#shared/schemas/knowledge-graph'
+import { knowledgeNodeWidth } from '~/utils/knowledge-layout'
+
+const cardWidth = knowledgeNodeWidth + 'px'
 
 defineProps<{ data: { model: GraphNode; editing: boolean; source: boolean }; selected?: boolean }>()
 </script>
@@ -29,7 +32,7 @@ defineProps<{ data: { model: GraphNode; editing: boolean; source: boolean }; sel
 <style scoped>
 .flow-node {
   display: grid;
-  width: 122px;
+  width: v-bind(cardWidth);
   min-height: 52px;
   align-content: center;
   justify-items: start;
