@@ -7,15 +7,17 @@ export default defineEventHandler((event) =>
     const db = getDatabase()
     const [formulas, favorites, conversations, dueReviews] = await db.$transaction(
       [
-        db.formula.count({ where: { ownerId: user.id, deletedAt: null } }),
-        db.favorite.count({ where: { ownerId: user.id, formula: { deletedAt: null } } }),
+        db.formula.count({ where: { ownerId: user.id, deletedAt: null, canonicalId: null } }),
+        db.favorite.count({
+          where: { ownerId: user.id, formula: { deletedAt: null, canonicalId: null } },
+        }),
         db.conversation.count({ where: { ownerId: user.id } }),
         db.formulaLearning.count({
           where: {
             ownerId: user.id,
             reviewEnabled: true,
             nextReviewAt: { lte: new Date() },
-            formula: { ownerId: user.id, deletedAt: null },
+            formula: { ownerId: user.id, deletedAt: null, canonicalId: null },
           },
         }),
       ],

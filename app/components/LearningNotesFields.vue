@@ -8,6 +8,16 @@ defineProps<{ disabled: boolean }>()
 <template>
   <fieldset class="stack" :disabled="disabled">
     <label>
+      <span class="field-label">适用条件</span>
+      <textarea
+        v-model="model.conditions"
+        class="input condition-input"
+        maxlength="2000"
+        rows="1"
+        placeholder="记录公式成立的前提与使用范围"
+      />
+    </label>
+    <label>
       <span class="field-label">笔记</span>
       <textarea
         v-model="model.notes"
@@ -31,5 +41,8 @@ textarea {
   border-radius: 8px;
   width: 100%;
   box-sizing: border-box;
+}
+.condition-input {
+  min-height: 44px;
 }
 </style>

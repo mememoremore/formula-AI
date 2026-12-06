@@ -139,7 +139,7 @@ for (const width of [390, 320, 430, 1440]) {
     ).json()) as FormulaLearningView
     expect(unchanged.notes).toBe('')
     await learning.locator('summary').filter({ hasText: '自测问答' }).click()
-    await expect(learning.getByLabel('适用条件', { exact: true })).toHaveCount(0)
+    await expect(learning.getByLabel('适用条件', { exact: true })).toBeVisible()
     await expect(learning.getByLabel('问题 1', { exact: true })).toBeVisible()
     await expect(learning.getByLabel('问题 2', { exact: true })).toHaveCount(0)
     await learning.getByRole('button', { name: '添加问题', exact: true }).click()
@@ -289,14 +289,13 @@ for (const width of [390, 320, 430, 1440]) {
     await expect(start).toHaveCount(1)
     await expect(start.locator('svg')).toBeVisible()
     const toolbar = start.locator('..')
-    const generate = toolbar.getByRole('button', { name: '生成练习', exact: true })
+    const questionActions = recovered.locator('.question-actions')
+    const generate = questionActions.getByRole('button', { name: '生成练习', exact: true })
     await expect(generate).toBeVisible()
-    const [startBox, generateBox, toolbarBox] = await Promise.all([
-      start.boundingBox(),
-      generate.boundingBox(),
-      toolbar.boundingBox(),
-    ])
-    expect(startBox!.y).toBeCloseTo(generateBox!.y, 0)
+    await expect(
+      questionActions.getByRole('button', { name: '添加问题', exact: true }),
+    ).toBeVisible()
+    const [startBox, toolbarBox] = await Promise.all([start.boundingBox(), toolbar.boundingBox()])
     expect(startBox!.x + startBox!.width).toBeCloseTo(toolbarBox!.x + toolbarBox!.width, 0)
 
     const correctBadge = recovered.getByText('正确选项', { exact: true }).first()
@@ -436,13 +435,13 @@ for (const width of [390, 320, 430, 1440]) {
       await expect.poll(() => ratingBodies.length).toBe(2)
       expect(ratingBodies[1]).toEqual(ratingBodies[0])
     }
-    await expect(page.getByText('暂无待复习的公式', { exact: true })).toBeVisible()
+    await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'tmp/learning-loop/screenshots/review-empty-' + width + '.png' })
     await page.reload()
     await waitForHydration(page)
-    await expect(page.getByText('暂无待复习的公式', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '查看已安排', exact: true }).click()
-    await expect(page.getByText('下次复习', { exact: false })).toBeVisible()
+    await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
+    await page.getByRole('switch', { name: '提前复习未到期卡片' }).check()
+    await expect(page.getByRole('article', { name: '回忆练习', exact: true })).toBeVisible()
     const saved = (await (
       await page.request.get(`/api/account/formulas/${formula.id}/learning`)
     ).json()) as FormulaLearningView

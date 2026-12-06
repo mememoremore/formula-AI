@@ -58,6 +58,7 @@ export async function startTaskRecovery(
       'learning',
       'document',
       'recommendation',
+      'repair',
       'knowledge',
     ] as const) {
       if (isStopped()) break
@@ -77,17 +78,19 @@ export async function startTaskRecovery(
       const tasks =
         kind === 'recognition'
           ? await db.recognitionTask.findMany(query)
-          : kind === 'chat'
-            ? await db.chatTurn.findMany(query)
-            : kind === 'learning'
-              ? await db.learningQuestionTask.findMany(query)
-              : kind === 'recommendation'
-                ? await db.recommendationTask.findMany(query)
-                : kind === 'knowledge'
-                  ? await db.knowledgeBuild.findMany(query)
-                  : kind === 'document'
-                    ? await db.documentExportTask.findMany(query)
-                    : await db.exportTask.findMany(query)
+          : kind === 'repair'
+            ? await db.formulaRepairTask.findMany(query)
+            : kind === 'chat'
+              ? await db.chatTurn.findMany(query)
+              : kind === 'learning'
+                ? await db.learningQuestionTask.findMany(query)
+                : kind === 'recommendation'
+                  ? await db.recommendationTask.findMany(query)
+                  : kind === 'knowledge'
+                    ? await db.knowledgeBuild.findMany(query)
+                    : kind === 'document'
+                      ? await db.documentExportTask.findMany(query)
+                      : await db.exportTask.findMany(query)
       if (!tasks.length) {
         delete cursors[kind]
         continue

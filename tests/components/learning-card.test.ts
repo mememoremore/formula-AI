@@ -5,6 +5,7 @@ import ChatText from '../../app/components/ChatText.vue'
 import MathFormula from '../../app/components/MathFormula.vue'
 import { mount } from '@vue/test-utils'
 import LearningReviewCard from '../../app/components/LearningReviewCard.vue'
+import RecallReviewCard from '../../app/components/RecallReviewCard.vue'
 import LearningCandidates from '../../app/components/LearningCandidates.vue'
 import type { ReviewCard, LearningGenerationView } from '../../shared/schemas/learning'
 const question = {
@@ -51,6 +52,41 @@ const global = {
 }
 beforeEach(() => vi.stubGlobal('computed', computed))
 afterEach(() => vi.unstubAllGlobals())
+test('N-style recall hides saved answers until reveal and supports selectable ratings', async () => {
+  const item = card()
+  item.learning.questions.push({
+    ...question,
+    id: 'choice',
+    question: 'Which is right?',
+    answer: '',
+    choice: { options: [{ text: 'right option' }, { text: 'wrong option' }], correctIndex: 0 },
+  })
+  const wrapper = mount(RecallReviewCard, {
+    props: { card: item, busy: false, unresolved: false },
+    global,
+  })
+  expect(wrapper.text()).not.toContain('secret answer')
+  expect(wrapper.text()).not.toContain('right option')
+  expect(wrapper.text()).not.toContain('secret notes')
+  expect(wrapper.find('[aria-label="本次复习评分"]').exists()).toBe(false)
+  const reveal = wrapper.findAll('button').find((button) => button.text() === '想好了，查看答案')!
+  await reveal.trigger('click')
+  expect(wrapper.text()).toContain('secret answer')
+  expect(wrapper.text()).toContain('right option')
+  expect(wrapper.text()).not.toContain('wrong option')
+  expect(wrapper.text()).toContain('secret notes')
+  const rating = wrapper.findAll('button').find((button) => button.text().startsWith('已熟练'))!
+  await rating.trigger('click')
+  expect(wrapper.emitted('rate')).toEqual([['known']])
+  await wrapper.setProps({ busy: true, unresolved: true })
+  const confirm = wrapper.get('button')
+  expect(confirm.attributes('disabled')).toBeDefined()
+  await wrapper.setProps({ busy: false })
+  await confirm.trigger('click')
+  expect(wrapper.emitted('confirm')).toHaveLength(1)
+  wrapper.unmount()
+})
+
 test('wrong answers reveal a separate explanation before advancing and one final rating', async () => {
   const item = card()
   const choice = { options: [{ text: '1', hint: '要先平方。' }, { text: '4' }], correctIndex: 1 }

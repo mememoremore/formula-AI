@@ -101,27 +101,6 @@ async function savePractice() {
         </summary>
         <div class="fold-content stack">
           <div class="practice-toolbar">
-            <button
-              type="button"
-              :aria-label="pending ? '确认原生成请求' : running ? '正在生成…' : '生成练习'"
-              class="button button-secondary generate-practice"
-              :disabled="
-                saving ||
-                generating ||
-                (!pending && (data.revision === 0 || running || dirty || conflict || remoteChanged))
-              "
-              :title="
-                pending || running
-                  ? undefined
-                  : data.revision === 0 || dirty
-                    ? '请先保存笔记'
-                    : undefined
-              "
-              @click="generation.generate"
-            >
-              <AppIcon name="sparkles" :size="16" />
-              {{ pending ? '确认原生成请求' : running ? '正在生成…' : '生成练习' }}
-            </button>
             <NuxtLink
               v-if="data.reviewEnabled"
               :to="{ path: '/review', query: { formulaId } }"
@@ -164,7 +143,32 @@ async function savePractice() {
             :key="questionEditorKey"
             v-model="draft.questions"
             :disabled="saving"
-          />
+          >
+            <template #actions>
+              <button
+                type="button"
+                :aria-label="pending ? '确认原生成请求' : running ? '正在生成…' : '生成练习'"
+                class="button button-secondary generate-practice"
+                :disabled="
+                  saving ||
+                  generating ||
+                  (!pending &&
+                    (data.revision === 0 || running || dirty || conflict || remoteChanged))
+                "
+                :title="
+                  pending || running
+                    ? undefined
+                    : data.revision === 0 || dirty
+                      ? '请先保存笔记'
+                      : undefined
+                "
+                @click="generation.generate"
+              >
+                <AppIcon name="sparkles" :size="16" />
+                {{ pending ? '确认原生成请求' : running ? '正在生成…' : '生成练习' }}
+              </button>
+            </template>
+          </LearningQuestionsEditor>
         </div>
       </details>
       <LearningReviewFields v-model="draft" :disabled="saving" />

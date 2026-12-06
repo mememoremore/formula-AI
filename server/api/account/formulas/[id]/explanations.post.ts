@@ -24,6 +24,8 @@ export default defineEventHandler((event) =>
       formulaId: id,
       versionId: body.versionId,
       requestKey: body.requestKey,
+      domain: body.domain,
+      regenerate: body.regenerate,
     })
     setResponseStatus(event, 202)
     return { conversationId: turn.conversationId, task: taskState(turn) }

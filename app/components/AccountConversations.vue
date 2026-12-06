@@ -145,11 +145,7 @@ function resetEmptySearch() {
 await listing.request
 </script>
 <template>
-  <NuxtLink to="/ai/new" class="button button-primary button-block new-conversation">
-    <AppIcon name="plus" :size="18" />
-    新对话
-  </NuxtLink>
-  <form class="search-field section" role="search" @submit.prevent="search">
+  <form class="search-field conversation-search" role="search" @submit.prevent="search">
     <label class="sr-only" for="conversation-search">搜索对话标题或提问</label>
     <input
       id="conversation-search"
@@ -174,7 +170,10 @@ await listing.request
     aria-label="对话列表"
     @click.capture="preventHoldClick"
   >
-    <div v-if="managing" class="conversation-selection-heading">
+    <h2 v-if="!managing" class="conversation-list-heading">
+      {{ listing.query.value ? '搜索结果' : '最近对话' }}
+    </h2>
+    <div v-else class="conversation-selection-heading">
       <h2 aria-live="polite">已选 {{ selected.length }} 项</h2>
       <div>
         <button type="button" class="text-button" :disabled="locked" @click="selection.selectAll">
@@ -185,45 +184,47 @@ await listing.request
         </button>
       </div>
     </div>
-    <component
-      :is="managing ? 'label' : ConversationLink"
-      v-for="item in items"
-      :key="item.id"
-      v-bind="managing ? {} : { to: '/ai/' + item.id, 'aria-keyshortcuts': 'Shift+F10' }"
-      class="card conversation-item"
-      :class="{ selected: selected.includes(item.id) }"
-      @pointerdown="
-        startHold($event, managing || locked ? undefined : () => beginSelection(item.id))
-      "
-      @pointermove="moveHold"
-      @pointerup="cancelHold"
-      @pointercancel="cancelHold"
-      @pointerleave="cancelHold"
-      @contextmenu="!managing && $event.preventDefault()"
-      @keydown.shift.f10.prevent="beginSelection(item.id)"
-    >
-      <input
-        v-if="managing"
-        type="checkbox"
-        :checked="selected.includes(item.id)"
-        :disabled="locked || (selected.length >= 100 && !selected.includes(item.id))"
-        :aria-label="'选择对话：' + item.title"
-        @change="selection.toggle(item.id)"
-      />
-      <span v-else class="soft-icon">
-        <AppIcon :name="item.latex ? 'book' : 'message'" :size="20" />
-      </span>
-      <div>
-        <div class="conversation-heading">
-          <h3>{{ item.title }}</h3>
-          <time :datetime="item.createdAt">
-            {{ conversationDate.format(new Date(item.createdAt)) }}
-          </time>
-        </div>
-        <MathFormula v-if="item.latex" :latex="item.latex" :display="false" />
-        <p v-else-if="item.preview">{{ item.preview }}</p>
-      </div>
-    </component>
+    <ul class="conversation-rows">
+      <li v-for="item in items" :key="item.id">
+        <component
+          :is="managing ? 'label' : ConversationLink"
+          v-bind="managing ? {} : { to: '/ai/' + item.id, 'aria-keyshortcuts': 'Shift+F10' }"
+          class="card conversation-item"
+          :class="{ selected: selected.includes(item.id) }"
+          @pointerdown="
+            startHold($event, managing || locked ? undefined : () => beginSelection(item.id))
+          "
+          @pointermove="moveHold"
+          @pointerup="cancelHold"
+          @pointercancel="cancelHold"
+          @pointerleave="cancelHold"
+          @contextmenu="!managing && $event.preventDefault()"
+          @keydown.shift.f10.prevent="beginSelection(item.id)"
+        >
+          <input
+            v-if="managing"
+            type="checkbox"
+            :checked="selected.includes(item.id)"
+            :disabled="locked || (selected.length >= 100 && !selected.includes(item.id))"
+            :aria-label="'选择对话：' + item.title"
+            @change="selection.toggle(item.id)"
+          />
+          <span v-else class="soft-icon">
+            <AppIcon :name="item.latex ? 'book' : 'message'" :size="20" />
+          </span>
+          <div>
+            <div class="conversation-heading">
+              <h3>{{ item.title }}</h3>
+              <time :datetime="item.createdAt">
+                {{ conversationDate.format(new Date(item.createdAt)) }}
+              </time>
+            </div>
+            <MathFormula v-if="item.latex" :latex="item.latex" :display="false" />
+            <p v-else-if="item.preview">{{ item.preview }}</p>
+          </div>
+        </component>
+      </li>
+    </ul>
   </section>
   <EmptyState
     v-else
@@ -279,12 +280,19 @@ await listing.request
 .conversation-list {
   display: grid;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 16px;
 }
-.new-conversation {
-  min-height: 44px;
-  padding: 6px 12px;
-  border-radius: 12px;
+.conversation-list-heading {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.conversation-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .conversation-item {
   -webkit-touch-callout: none;
@@ -294,7 +302,13 @@ await listing.request
   gap: 9px;
   padding: 9px 11px;
   border-radius: 12px;
-  min-height: 57px;
+  min-height: 62px;
+}
+.conversation-item:hover {
+  background: var(--color-background);
+}
+.conversation-item:focus-visible {
+  outline-offset: -3px;
 }
 .conversation-selection-heading {
   display: flex;
@@ -313,7 +327,7 @@ await listing.request
   font-weight: 600;
 }
 .conversation-item.selected {
-  outline: 1px solid var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
   background: color-mix(in srgb, var(--color-primary-soft) 35%, var(--color-surface));
 }
 label.conversation-item {
@@ -331,9 +345,9 @@ label.conversation-item {
   min-width: 0;
 }
 .conversation-item .soft-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 .conversation-heading {
@@ -350,9 +364,11 @@ label.conversation-item {
 }
 h3 {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 p {
   font-size: 12px;
@@ -366,14 +382,27 @@ p {
 }
 .conversation-item :deep(.math-inline) {
   margin-top: 2px;
-  padding-block: 1px;
+  padding: 1px 0;
   color: #858099;
   font-size: 13px;
+  text-align: left;
 }
-.search-field {
-  margin-top: 9px;
-  padding-right: 3px;
-  border-radius: 12px;
+.conversation-search.search-field {
+  min-height: 46px;
+  margin-top: 10px;
+  gap: 2px;
+  padding: 0 10px 0 1px;
+  border-radius: 11px;
+}
+.conversation-search input {
+  padding-block: 8px;
+  font-size: 16px;
+}
+.conversation-search input::placeholder {
+  font-size: 13px;
+}
+.conversation-search .icon-button {
+  order: -1;
 }
 .conversation-modal {
   position: fixed;

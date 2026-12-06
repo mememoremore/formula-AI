@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import AppModal from './AppModal.vue'
-
+import { ChevronDown, FolderOpen, GitBranch, Network } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
+import AppModal from './AppModal.vue'
 import {
   graphCommandSchema,
   type GraphAttribute,
@@ -73,8 +73,11 @@ const title = computed(() => {
 const formulaNode = computed(() =>
   props.kind === 'node' && props.node?.kind === 'formula' ? props.node : undefined,
 )
+const categoryNode = computed(() =>
+  props.kind === 'node' && props.node?.kind === 'category' ? props.node : undefined,
+)
 const formulaOverview = ref<HTMLElement>()
-const formulaEditor = ref<HTMLElement>()
+const attributeEditor = ref<HTMLElement>()
 const overviewHeight = ref<number>()
 
 watch(
@@ -94,10 +97,10 @@ watch(
   { flush: 'post' },
 )
 
-async function editFormulaAttributes() {
+async function openAttributeEditor() {
   editFields.value = true
   await nextTick()
-  formulaEditor.value?.scrollIntoView({ block: 'start' })
+  attributeEditor.value?.scrollIntoView({ block: 'start' })
 }
 
 const memberScope = computed(() => (props.node?.kind === 'category' ? props.node.scope : undefined))
@@ -171,10 +174,10 @@ function emitSave() {
   if (parsed.success) emit('save', parsed.data)
 }
 
-function toggleAll() {
-  selected.value = selected.value.length
-    ? []
-    : props.graph.relations.slice(0, 100).map((edge) => edge.id)
+function toggleAll(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+
+  selected.value = checked ? props.graph.relations.slice(0, 100).map((edge) => edge.id) : []
   confirmingRemove.value = false
 }
 
@@ -201,7 +204,10 @@ function removeSelected() {
             sheet: true,
             containedScroll: true,
             title,
-            class: { 'formula-attributes-sheet': formulaNode },
+            class: {
+              'formula-attributes-sheet': formulaNode,
+              'category-details-sheet': categoryNode,
+            },
             style: overviewHeight
               ? { '--formula-overview-height': overviewHeight + 'px' }
               : undefined,
@@ -212,36 +218,55 @@ function removeSelected() {
     <div class="graph-details">
       <template v-if="kind === 'list'">
         <p v-if="!graph.relations.length" class="detail-muted">暂无关系</p>
-        <div v-if="editing && graph.relations.length" class="detail-actions">
-          <button class="detail-button" type="button" :disabled="busy" @click="toggleAll">
-            {{ selected.length ? '取消全选' : '全选' }}
-          </button>
+        <div v-if="editing && graph.relations.length" class="graph-selection">
+          <label class="graph-select-all">
+            <input
+              type="checkbox"
+              :indeterminate.prop="
+                selected.length > 0 && selected.length < Math.min(graph.relations.length, 100)
+              "
+              :checked="selected.length === Math.min(graph.relations.length, 100)"
+              :disabled="busy"
+              @change="toggleAll"
+            />
+            全选
+          </label>
+          <span class="graph-selection-count" aria-live="polite">
+            已选 {{ selected.length }} 条
+          </span>
           <button
-            class="detail-button danger"
+            class="graph-selection-delete"
+            :aria-label="confirmingRemove ? '确认删除' : '删除所选'"
             type="button"
             :disabled="busy || !removable.length"
             @click="removeSelected"
           >
-            {{ confirmingRemove ? '确认删除' : '删除所选' }} {{ removable.length || '' }}
+            {{ confirmingRemove ? '确认删除' : '删除' }}
           </button>
         </div>
-        <div v-for="edge in graph.relations" :key="edge.id" class="relation-list-row">
-          <input
-            v-if="editing"
-            v-model="selected"
-            type="checkbox"
-            :value="edge.id"
-            :disabled="busy || (selected.length >= 100 && !selected.includes(edge.id))"
-            :aria-label="'选择' + edge.name"
-            @change="confirmingRemove = false"
-          />
-          <button type="button" @click="emit('inspect', edge.id)">
+        <div
+          v-for="edge in graph.relations"
+          :key="edge.id"
+          class="graph-list-row relation-list-row"
+        >
+          <label v-if="editing" class="graph-row-check">
+            <input
+              v-model="selected"
+              type="checkbox"
+              :value="edge.id"
+              :disabled="busy || (selected.length >= 100 && !selected.includes(edge.id))"
+              :aria-label="'选择' + edge.name"
+              @change="confirmingRemove = false"
+            />
+          </label>
+          <button type="button" class="graph-row-content" @click="emit('inspect', edge.id)">
             <span>{{ nodesById.get(edge.from) }}</span>
-            <span class="relation-list-label">
+            <span class="graph-row-relation relation-list-label">
               <span aria-hidden="true">↓</span>
-              <strong>{{ edge.name }}</strong>
+              {{ edge.name }}
             </span>
             <span>{{ nodesById.get(edge.to) }}</span>
+            <span class="relation-inspect">查看关系属性 ›</span>
           </button>
         </div>
       </template>
@@ -271,8 +296,11 @@ function removeSelected() {
           </dl>
         </div>
         <template v-else>
-          <h3>{{ node.label }}</h3>
-          <p class="detail-muted">{{ node.count }} 条公式</p>
+          <div class="category-summary">
+            <span class="category-icon"><FolderOpen :size="17" aria-hidden="true" /></span>
+            <h3>{{ node.label }}</h3>
+            <span class="category-count">{{ node.count }} 条公式</span>
+          </div>
           <p v-if="memberQuery.isPending.value" class="detail-muted" role="status">
             正在读取成员公式…
           </p>
@@ -281,11 +309,24 @@ function removeSelected() {
             <button class="text-button" type="button" @click="memberQuery.refetch()">重试</button>
           </p>
           <template v-else>
-            <details v-if="members.length" class="member-details">
-              <summary>成员公式</summary>
+            <p v-if="!members.length" class="detail-muted">暂无成员公式</p>
+            <details v-else class="member-details category-members" open>
+              <summary>
+                成员公式
+                <ChevronDown :size="16" aria-hidden="true" />
+              </summary>
               <div v-for="member in members" :key="member.id" class="member-row">
-                <NuxtLink :to="'/formulas/' + member.formulaId">{{ member.label }}</NuxtLink>
-                <MathFormula :latex="member.latex" :display="false" />
+                <NuxtLink
+                  :to="'/formulas/' + member.formulaId"
+                  class="category-member-link"
+                  :aria-label="member.label"
+                >
+                  <div>
+                    <strong>{{ member.label }}</strong>
+                    <MathFormula :latex="member.latex" :display="false" />
+                  </div>
+                  <AppIcon name="chevron" :size="15" />
+                </NuxtLink>
                 <dl v-if="member.attributes.length" class="detail-fields">
                   <div v-for="item in member.attributes" :key="item.name">
                     <dt>
@@ -371,7 +412,7 @@ function removeSelected() {
       </template>
 
       <template v-if="kind !== 'list'">
-        <div v-if="editFields" ref="formulaEditor" class="attribute-editor">
+        <div v-if="editFields" ref="attributeEditor" class="attribute-editor">
           <div v-for="(_, index) in attributes" :key="index" class="custom-property">
             <input
               v-model="attributes[index]!.name"
@@ -423,24 +464,7 @@ function removeSelected() {
             <dd><ChatMessageContent :content="item.value" /></dd>
           </div>
         </dl>
-        <div v-if="!formulaNode" class="detail-actions">
-          <button
-            v-if="node?.kind === 'category' && !editFields"
-            type="button"
-            class="detail-button primary"
-            @click="emit('category', node)"
-          >
-            查看分类图谱
-          </button>
-
-          <button
-            v-if="editing && node && !editFields"
-            type="button"
-            class="detail-button"
-            @click="emit('arm', node.id)"
-          >
-            选作起点
-          </button>
+        <div v-if="kind === 'relation'" class="detail-actions">
           <button
             v-if="editing && !editFields"
             type="button"
@@ -468,7 +492,7 @@ function removeSelected() {
     <template v-if="formulaNode" #footer>
       <div class="formula-sheet-actions">
         <template v-if="!editFields">
-          <button v-if="editing" type="button" class="detail-button" @click="editFormulaAttributes">
+          <button v-if="editing" type="button" class="detail-button" @click="openAttributeEditor">
             编辑属性
           </button>
           <NuxtLink class="detail-button primary" :to="'/formulas/' + formulaNode.formulaId">
@@ -486,10 +510,178 @@ function removeSelected() {
         </button>
       </div>
     </template>
+    <template v-else-if="categoryNode" #footer>
+      <div class="category-sheet-actions">
+        <template v-if="!editFields">
+          <button
+            type="button"
+            class="detail-button primary"
+            @click="emit('category', categoryNode)"
+          >
+            <Network :size="16" aria-hidden="true" />
+            查看分类图谱
+          </button>
+          <button
+            v-if="editing"
+            type="button"
+            class="detail-button"
+            :disabled="busy"
+            @click="emit('arm', categoryNode.id)"
+          >
+            <GitBranch :size="16" aria-hidden="true" />
+            选作起点
+          </button>
+          <button
+            v-if="editing"
+            type="button"
+            class="detail-button"
+            :disabled="busy"
+            @click="openAttributeEditor"
+          >
+            <AppIcon name="pencil" :size="16" />
+            编辑属性
+          </button>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="detail-button primary"
+          :disabled="busy || !dirty"
+          @click="emitSave"
+        >
+          保存
+        </button>
+      </div>
+    </template>
   </component>
 </template>
 
 <style scoped>
+dialog.category-details-sheet[open] {
+  height: auto;
+  max-height: min(86dvh, 680px);
+  padding: 0 0 env(safe-area-inset-bottom);
+}
+.category-details-sheet :deep(.modal-heading) {
+  margin: 0;
+  padding: 5px 14px 5px 17px;
+  border-bottom: 1px solid var(--color-border);
+}
+.category-details-sheet :deep(.modal-body) {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.category-details-sheet .graph-details {
+  padding: 14px 16px 12px;
+}
+.category-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #e9e0f5;
+  border-radius: 13px;
+  background: #f0eafb;
+}
+.category-summary h3 {
+  font-size: 20px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.category-icon,
+.category-count {
+  border-radius: 9px;
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+.category-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+.category-count {
+  padding: 2px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.member-details.category-members {
+  padding-top: 0;
+  border-top: 0;
+}
+.category-members > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  list-style: none;
+  font-weight: 650;
+  cursor: pointer;
+}
+.category-members > summary::-webkit-details-marker {
+  display: none;
+}
+.category-members > summary svg {
+  color: var(--color-muted);
+  transform: rotate(-90deg);
+}
+.category-members[open] > summary svg {
+  transform: none;
+}
+.category-members .member-row {
+  min-width: 0;
+  padding: 0;
+}
+.category-members .member-row + .member-row {
+  margin-top: 8px;
+}
+.category-member-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e9e0f5;
+  border-radius: 10px;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.category-member-link > svg {
+  color: var(--color-muted);
+}
+.category-member-link :deep(.math-formula) {
+  padding: 4px 0 0;
+}
+.category-sheet-actions {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--color-border);
+}
+.category-sheet-actions .detail-button {
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 5px 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.category-sheet-actions .detail-button.primary {
+  grid-column: 1 / -1;
+  border: 0;
+  background: linear-gradient(112deg, #6844ec, #5d36d9);
+  font-size: 14px;
+}
+
 dialog.formula-attributes-sheet[open] {
   height: min(
     78dvh,
@@ -669,39 +861,15 @@ dialog.formula-attributes-sheet[open] {
 .graph-details .input {
   width: 100%;
 }
-.relation-list-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 2px 10px;
-  border: 1px solid #eee9f5;
-  border-radius: 12px;
-  background: var(--color-surface);
-}
-.relation-list-row input {
-  margin: 12px 0 0;
-}
 .relation-list-row button {
-  display: grid;
-  gap: 5px;
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  padding: 8px 0;
+  grid-column: 2;
+  width: 100%;
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.relation-list-label {
-  display: flex;
-  gap: 8px;
-  color: #7a63bf;
-  font-size: 13px;
-}
-.relation-list-label strong {
-  font-weight: 550;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .member-details {
   border-top: 1px solid #eee9f5;
@@ -711,5 +879,9 @@ dialog.formula-attributes-sheet[open] {
   display: grid;
   padding: 7px 0;
   gap: 4px;
+}
+.relation-inspect {
+  color: #777087;
+  font-size: 13px;
 }
 </style>

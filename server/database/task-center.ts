@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from '../generated/prisma/client'
 import { z } from 'zod'
 import {
   taskCenterFiltersSchema,
+  taskCenterKinds,
   taskCenterViews,
   type TaskCenterFilters,
   type TaskCenterKind,
@@ -13,6 +14,7 @@ import { resourceIdPattern } from '../../shared/resource-id'
 import { parseInput } from '../services/parse-input'
 import { WorkspaceError } from '../services/workspace-error'
 import { hasValidResourceIdentity } from './private-resources'
+import { workspaceTaskStoppedMessage } from './stop-workspace-task'
 
 const cursorSchema = z.strictObject({
   owner: z.string().regex(resourceIdPattern),
@@ -25,6 +27,7 @@ const cursorSchema = z.strictObject({
     'learning',
     'document',
     'recommendation',
+    'repair',
     'knowledge',
   ]),
   state: z.enum(taskCenterViews),
@@ -37,6 +40,7 @@ const cursorSchema = z.strictObject({
     'learning',
     'document',
     'recommendation',
+    'repair',
     'knowledge',
   ]),
   createdAt: z.iso.datetime(),
@@ -57,7 +61,7 @@ interface TaskRow {
 
 /** Read projections only: never reconcile queues, consume quota, or return prompt/answer bodies. */
 function taskRows(owner: string, includeHidden = false) {
-  return Prisma.sql`WITH tasks AS (
+  return Prisma.sql`WITH raw_tasks AS (
     SELECT b.id, 'batch'::text AS kind, COALESCE(b."historyTitle",'批量识别') AS title, b."createdAt",
       CASE b.status
         WHEN 'WAITING' THEN 'queued' WHEN 'RUNNING' THEN 'running' WHEN 'PAUSED' THEN 'paused'
@@ -118,7 +122,64 @@ function taskRows(owner: string, includeHidden = false) {
       CASE d.status WHEN 'QUEUED' THEN 'queued' WHEN 'PROCESSING' THEN 'running' WHEN 'COMPLETED' THEN 'completed' ELSE 'failed' END,
       d."errorMessage",NULL::uuid,NULL::int,NULL::int,NULL::int,NULL::int
     FROM document_export_tasks d WHERE d."ownerId"=${owner}::uuid
+    UNION ALL
+    SELECT p.id, 'repair', f.title || ' · 看图纠错', p."createdAt",
+      CASE p.status WHEN 'QUEUED' THEN 'queued' WHEN 'PROCESSING' THEN 'running'
+        WHEN 'COMPLETED' THEN 'completed' ELSE 'failed' END,
+      p."errorMessage", p."formulaId", NULL::int, NULL::int, NULL::int, NULL::int
+    FROM formula_repair_tasks p JOIN formulas f ON f.id=p."formulaId" AND f."ownerId"=p."ownerId"
+    WHERE p."ownerId"=${owner}::uuid AND f."deletedAt" IS NULL
+  ), tasks AS (
+    SELECT t.id, t.kind, t.title, t."createdAt",
+      CASE WHEN t.status='failed' AND t."errorMessage"=${workspaceTaskStoppedMessage} THEN 'stopped' ELSE t.status END AS status,
+      CASE WHEN t.status='failed' AND t."errorMessage"=${workspaceTaskStoppedMessage} THEN NULL ELSE t."errorMessage" END AS "errorMessage",
+      t."conversationId", t.revision, t.completed, t.failed, t.total
+    FROM raw_tasks t
+    WHERE ${
+      includeHidden
+        ? Prisma.sql`TRUE`
+        : Prisma.sql`NOT EXISTS (
+      SELECT 1 FROM hidden_task_records h
+      WHERE h."ownerId"=${owner}::uuid AND h."taskId"=t.id AND h.kind=t.kind
+    )`
+    }
   )`
+}
+
+export async function hideTaskRecords(db: PrismaClient, ownerId: string, raw: unknown) {
+  const { items } = parseInput(
+    z.strictObject({
+      items: z
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            kind: z.enum(taskCenterKinds.filter((kind) => kind !== 'all')),
+          }),
+        )
+        .min(1)
+        .max(100),
+    }),
+    raw,
+    '请先选择任务记录。',
+  )
+  const entries = [...new Map(items.map((entry) => [entry.kind + ':' + entry.id, entry])).values()]
+
+  return db.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ id: string; kind: string }[]>(
+      Prisma.sql`${taskRows(ownerId, true)} SELECT id, kind FROM tasks
+      WHERE id IN (${Prisma.join(entries.map(({ id }) => Prisma.sql`${id}::uuid`))})`,
+    )
+    if (
+      entries.some((entry) => !rows.some((row) => row.id === entry.id && row.kind === entry.kind))
+    )
+      throw new WorkspaceError(404, '任务记录已变化，请刷新后重试。')
+
+    await tx.hiddenTaskRecord.createMany({
+      data: entries.map(({ id, kind }) => ({ ownerId, taskId: id, kind })),
+      skipDuplicates: true,
+    })
+    return { hidden: entries.length }
+  })
 }
 
 function decodeCursor(value: string | undefined, owner: string, filters: TaskCenterFilters) {
@@ -150,17 +211,21 @@ function item(row: TaskRow): TaskCenterItem {
             ? '/knowledge-graph?build=' + row.id
             : row.kind === 'recommendation'
               ? '/?recommendationFormula=' + row.conversationId + '#recommendations'
-              : row.kind === 'learning'
-                ? '/formulas/' + row.conversationId + '#learning'
-                : row.kind === 'document'
-                  ? '/document-exports/' + row.id
-                  : '/exports/' + row.id
+              : row.kind === 'repair'
+                ? '/formulas/' + row.conversationId + '#image-repair'
+                : row.kind === 'learning'
+                  ? '/formulas/' + row.conversationId + '#learning'
+                  : row.kind === 'document'
+                    ? '/document-exports/' + row.id
+                    : '/exports/' + row.id
   const stop: TaskCenterItem['stop'] =
     row.kind === 'batch' && ['queued', 'running', 'paused'].includes(row.status)
       ? { kind: 'batch', revision: row.revision! }
       : row.kind === 'chat' && ['queued', 'running'].includes(row.status)
         ? { kind: 'chat', conversationId: row.conversationId! }
-        : null
+        : row.kind !== 'batch' && row.kind !== 'chat' && ['queued', 'running'].includes(row.status)
+          ? { kind: 'task', operation: row.kind }
+          : null
   return {
     id: row.id,
     kind: row.kind,

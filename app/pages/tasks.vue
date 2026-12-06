@@ -11,6 +11,63 @@ await useAccountSession()
 const route = useRoute()
 const listing = useTaskCenter()
 const stop = useTaskCenterStop()
+const selectedRecords = ref<string[]>([])
+const hidingRecords = ref(false)
+const hideFeedback = ref('')
+const taskFetch = useAccountFetch()
+let disposed = false
+const hideController = new AbortController()
+
+onScopeDispose(() => {
+  disposed = true
+  hideController.abort()
+})
+watch(
+  [listing.owner, listing.filters],
+  () => {
+    selectedRecords.value = []
+    hideFeedback.value = ''
+  },
+  { flush: 'sync' },
+)
+watch(listing.items, (items) => {
+  const keys = new Set(items.map((item) => item.kind + ':' + item.id))
+
+  selectedRecords.value = selectedRecords.value.filter((key) => keys.has(key))
+})
+
+async function hideSelectedRecords() {
+  const owner = listing.owner.value
+
+  if (!owner || hidingRecords.value || !selectedRecords.value.length) return
+  if (!window.confirm('仅隐藏选中的任务记录；正在执行的任务继续运行，公式和识别结果保留。')) return
+
+  hidingRecords.value = true
+  hideFeedback.value = ''
+  try {
+    const entries = listing.items.value
+      .filter((item) => selectedRecords.value.includes(item.kind + ':' + item.id))
+      .map(({ id, kind }) => ({ id, kind }))
+
+    if (!entries.length) return
+    await taskFetch('/api/account/tasks/batch-hide', {
+      method: 'POST',
+      body: { items: entries },
+      headers: { 'x-account-id': owner },
+      signal: hideController.signal,
+      retry: 0,
+    })
+    if (disposed || owner !== listing.owner.value) return
+    selectedRecords.value = []
+    await listing.returnLatest()
+  } catch {
+    if (!disposed && owner === listing.owner.value)
+      hideFeedback.value = '隐藏结果未确认，请刷新核对后重试。'
+  } finally {
+    if (!disposed) hidingRecords.value = false
+  }
+}
+
 const {
   items,
   filters,
@@ -44,14 +101,14 @@ const groups = computed(() => {
   ].filter((group) => group.items.length > 0)
 })
 
-function selectView(state: 'open' | 'outputs') {
+function selectView(state: 'open' | 'outputs' | 'all') {
   void navigateTo(
     {
       path: '/tasks',
       query: {
         ...route.query,
         kind: undefined,
-        state: state === 'open' ? undefined : state,
+        state,
         cursor: undefined,
       },
     },
@@ -66,15 +123,69 @@ async function refreshStopped() {
 await listing.ready
 </script>
 <template>
-  <PageHeader title="任务中心" back-to="/profile" />
-  <div class="task-views" role="group" aria-label="任务范围">
-    <button type="button" :aria-pressed="!showingOutputs" @click="selectView('open')">
-      进行中与待处理
-    </button>
-    <button type="button" :aria-pressed="showingOutputs" @click="selectView('outputs')">
-      已完成
+  <PageHeader class="tasks-header" title="" back-to="/profile" />
+  <LearningSpaceHero
+    class="tasks-hero"
+    title="任务中心"
+    description="识别、问答与导出，进度都在这里。"
+    icon="tasks"
+  />
+  <section class="task-center-summary">
+    <div>
+      <p>正在等待或处理</p>
+      <strong>{{ activeCount }}</strong>
+      个任务
+    </div>
+    <p>
+      已加载记录
+      <br />
+      {{ items.length }} 个任务
+    </p>
+  </section>
+  <div class="task-filter-row" role="group" aria-label="任务范围">
+    <label class="workspace-filter">
+      <input
+        type="checkbox"
+        :checked="filters.state === 'open'"
+        @change="selectView(filters.state === 'open' ? 'all' : 'open')"
+      />
+      只看待处理
+    </label>
+    <button
+      type="button"
+      class="text-button"
+      :aria-pressed="showingOutputs"
+      @click="selectView(showingOutputs ? 'all' : 'outputs')"
+    >
+      {{ showingOutputs ? '查看全部' : '导出结果' }}
     </button>
   </div>
+  <div v-if="items.length" class="workspace-selection">
+    <label>
+      <input
+        type="checkbox"
+        :checked="selectedRecords.length === Math.min(items.length, 100)"
+        :disabled="hidingRecords"
+        @change="
+          selectedRecords =
+            selectedRecords.length === Math.min(items.length, 100)
+              ? []
+              : items.slice(0, 100).map((item) => item.kind + ':' + item.id)
+        "
+      />
+      全选
+      <small aria-live="polite">已选 {{ selectedRecords.length }} 条</small>
+    </label>
+    <button
+      type="button"
+      class="text-button"
+      :disabled="hidingRecords || !selectedRecords.length"
+      @click="hideSelectedRecords"
+    >
+      删除
+    </button>
+  </div>
+  <p v-if="hideFeedback" class="error-text" role="alert">{{ hideFeedback }}</p>
   <div v-if="hasHistory" class="history-note">
     <p>正在查看历史，已暂停自动更新。</p>
     <button class="text-button" :disabled="refreshing" @click="listing.returnLatest">
@@ -109,23 +220,44 @@ await listing.ready
   <template v-else>
     <div v-if="items.length" class="task-list">
       <section v-for="group in groups" :key="group.title">
-        <div class="task-group-heading">
+        <div class="sr-only">
           <h2>{{ group.title }}</h2>
           <span v-if="group.count !== undefined">{{ group.count }} 项</span>
         </div>
         <div class="task-group">
-          <TaskCenterCard
+          <div
             v-for="item in group.items"
             :key="item.kind + ':' + item.id"
-            :item="item"
-            :stop-locked="stop.locked.value"
-            @stop="stop.prepare"
-          />
+            class="workspace-task-record"
+          >
+            <label class="task-record-selection">
+              <input
+                v-model="selectedRecords"
+                type="checkbox"
+                :value="item.kind + ':' + item.id"
+                :disabled="
+                  hidingRecords ||
+                  (selectedRecords.length >= 100 &&
+                    !selectedRecords.includes(item.kind + ':' + item.id))
+                "
+              />
+              选择这条记录
+            </label>
+            <TaskCenterCard :item="item" :stop-locked="stop.locked.value" @stop="stop.prepare" />
+          </div>
         </div>
       </section>
     </div>
     <div v-else class="card task-empty">
-      <h2>{{ showingOutputs ? '暂无已完成的导出' : '暂无进行中或待处理的任务' }}</h2>
+      <h2>
+        {{
+          showingOutputs
+            ? '暂无已完成的导出'
+            : filters.state === 'all'
+              ? '暂无任务记录'
+              : '暂无进行中或待处理的任务'
+        }}
+      </h2>
     </div>
     <p v-if="listing.feedback.value" class="task-note error-text" role="alert">
       {{ listing.feedback.value }}
@@ -142,34 +274,27 @@ await listing.ready
   <TaskCenterStopDialog :controller="stop" @refresh="refreshStopped" />
 </template>
 <style scoped>
-.task-views {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.tasks-header.page-header {
+  margin-bottom: 4px;
+}
+.tasks-hero.learning-space-hero {
+  padding-block: 4px 10px;
+}
+.task-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
-  border-bottom: 1px solid var(--color-border);
 }
-.task-views button {
-  position: relative;
+.task-filter-row .workspace-filter {
+  flex: 1;
+  margin: 0;
+}
+.task-filter-row .text-button {
+  flex-shrink: 0;
   min-height: 44px;
-  border: 0;
-  padding: 6px 4px;
-  background: transparent;
   font-size: 13px;
-  color: var(--color-text-secondary);
-}
-.task-views button[aria-pressed='true'] {
-  color: var(--color-primary);
-  font-weight: 600;
-}
-.task-views button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -1px;
-  width: 22px;
-  height: 3px;
-  margin-inline: auto;
-  border-radius: var(--radius-pill);
-  background: currentColor;
 }
 .task-list {
   display: grid;
@@ -198,9 +323,11 @@ await listing.ready
   margin-bottom: 8px;
 }
 .task-group {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  display: grid;
+  gap: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .task-empty {
   padding: 20px 14px;

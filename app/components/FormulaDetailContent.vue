@@ -5,9 +5,10 @@ defineProps<{
   badge?: string
   needsName?: boolean
   deletable?: boolean
+  repairable?: boolean
 }>()
 
-const emit = defineEmits<{ edit: []; remove: [] }>()
+const emit = defineEmits<{ edit: []; remove: []; repair: [] }>()
 </script>
 <template>
   <article class="formula-detail">
@@ -49,11 +50,20 @@ const emit = defineEmits<{ edit: []; remove: [] }>()
     </section>
     <section class="detail-tools" aria-label="公式操作">
       <div class="detail-toolbar">
+        <button
+          class="button button-white"
+          :disabled="!repairable"
+          :title="repairable ? undefined : '该公式没有可用于纠错的原图'"
+          @click="emit('repair')"
+        >
+          <AppIcon name="rotate" :size="16" />
+          纠错
+        </button>
         <button class="button button-white" @click="emit('edit')">
           <AppIcon name="pencil" :size="16" />
           编辑公式
         </button>
-        <TextCopyAction :text="latex" label="复制 LaTeX" success-message="LaTeX 已复制。" />
+        <FormulaCopyAction :formulas="[latex]" label="复制" />
         <div class="detail-actions"><slot name="actions" /></div>
       </div>
       <div v-if="$slots.note" class="info-note detail-note"><slot name="note" /></div>
@@ -124,27 +134,46 @@ const emit = defineEmits<{ edit: []; remove: [] }>()
 }
 .detail-toolbar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  align-items: stretch;
 }
 .detail-toolbar > *,
 .detail-actions {
   min-width: 0;
   margin: 0;
 }
-.detail-toolbar :deep(.button),
-.detail-toolbar :deep(.text-copy-action > .text-button) {
-  min-height: 44px;
+.detail-toolbar > .button,
+.detail-toolbar > :deep(.formula-copy-action > .text-button),
+.detail-actions > :deep(.export-trigger) {
+  min-height: 36px;
   width: 100%;
-  padding: 8px 5px;
-  gap: 5px;
+  padding: 5px 4px;
+  gap: 4px;
   font-size: 12px;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  border-radius: var(--radius-control);
+  border-radius: 9px;
   color: var(--color-text);
   margin: 0;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .detail-toolbar {
+    gap: 4px;
+  }
+  .detail-toolbar > .button,
+  .detail-toolbar > :deep(.formula-copy-action > .text-button),
+  .detail-actions > :deep(.export-trigger) {
+    font-size: 11px;
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .detail-toolbar :deep(.app-icon) {
+    flex: none;
+    width: 12px;
+    height: 12px;
+  }
 }
 .detail-toolbar > :has(.copy-fallback) {
   grid-column: 1 / -1;
@@ -155,7 +184,7 @@ const emit = defineEmits<{ edit: []; remove: [] }>()
 }
 .detail-title-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 .delete-icon {

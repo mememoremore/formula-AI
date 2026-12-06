@@ -39,10 +39,12 @@ async function readScopes(tx: Tx, ownerId: string) {
     select: {
       id: true,
       name: true,
-      _count: { select: { formulas: { where: { deletedAt: null } } } },
+      _count: { select: { formulas: { where: { deletedAt: null, canonicalId: null } } } },
     },
   })
-  const count = await tx.formula.count({ where: { ownerId, categoryId: null, deletedAt: null } })
+  const count = await tx.formula.count({
+    where: { ownerId, categoryId: null, deletedAt: null, canonicalId: null },
+  })
 
   const choices = categories.map((category) => ({
     id: category.id,
@@ -64,7 +66,7 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
   const analysisStamps = new Map<string, string>()
   if (scope === 'categories') {
     const members = await tx.formula.findMany({
-      where: { ownerId, deletedAt: null },
+      where: { ownerId, deletedAt: null, canonicalId: null },
       select: { id: true, categoryId: true },
       orderBy: { id: 'asc' },
     })
@@ -89,7 +91,12 @@ export async function readKnowledgeSnapshot(tx: Tx, ownerId: string, scope: Grap
     }
   } else {
     const formulas = await tx.formula.findMany({
-      where: { ownerId, deletedAt: null, categoryId: scope === 'uncategorized' ? null : scope },
+      where: {
+        ownerId,
+        deletedAt: null,
+        canonicalId: null,
+        categoryId: scope === 'uncategorized' ? null : scope,
+      },
       orderBy: [{ title: 'asc' }, { id: 'asc' }],
       select: {
         id: true,

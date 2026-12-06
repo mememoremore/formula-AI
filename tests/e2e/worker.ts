@@ -1,4 +1,5 @@
 import { defaultUsageLimits } from '../../server/database/usage'
+import { processFormulaRepair } from '../../server/worker/formula-repair'
 import { processKnowledgeBuild } from '../../server/worker/knowledge-build'
 import { processFormulaRecommendations } from '../../server/worker/formula-recommendations'
 import { processLearningQuestions } from '../../server/worker/learning-questions'
@@ -74,6 +75,9 @@ await boss.work<JobPayload, void, typeof options>(queues.recognition, options, a
         }
       },
     })
+})
+await boss.work<JobPayload, void, typeof options>(queues.repair, options, async (jobs) => {
+  for (const job of jobs) await processFormulaRepair(db, boss, store, job)
 })
 await boss.work<JobPayload, void, typeof options>(queues.knowledge, options, async (jobs) => {
   for (const job of jobs)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayFormulaTitle } from '#shared/formula-title'
 import {
   taskCenterKindLabels,
   taskCenterStatusLabels,
@@ -21,8 +22,20 @@ const time = new Intl.DateTimeFormat('zh-CN', {
 <template>
   <article class="task-card">
     <NuxtLink :to="item.to" class="task-link">
+      <span class="task-kind-icon">
+        <AppIcon
+          :name="
+            item.kind === 'recognition' || item.kind === 'batch'
+              ? 'camera'
+              : item.kind === 'recommendation'
+                ? 'compass'
+                : 'sparkles'
+          "
+          :size="20"
+        />
+      </span>
       <div class="task-copy">
-        <h3>{{ item.title }}</h3>
+        <h3>{{ displayFormulaTitle(item.title, false) }}</h3>
         <p class="task-meta">
           {{ taskCenterKindLabels[item.kind] }} ·
           <span v-if="item.progress">
@@ -31,7 +44,7 @@ const time = new Intl.DateTimeFormat('zh-CN', {
           <time v-else :datetime="item.createdAt">{{ time.format(new Date(item.createdAt)) }}</time>
         </p>
       </div>
-      <span class="task-status" :class="{ attention: taskNeedsAttention(item) }">
+      <span class="task-status" :class="[item.status, { attention: taskNeedsAttention(item) }]">
         {{
           item.status === 'partial' && item.progress
             ? item.progress.failed + ' 项失败'
@@ -40,6 +53,7 @@ const time = new Intl.DateTimeFormat('zh-CN', {
       </span>
       <AppIcon name="chevron" :size="14" class="task-chevron" />
     </NuxtLink>
+    <NuxtLink :to="item.to" class="task-detail-link">查看详情 ›</NuxtLink>
     <button
       v-if="item.stop"
       type="button"
@@ -47,7 +61,7 @@ const time = new Intl.DateTimeFormat('zh-CN', {
       :disabled="stopLocked"
       @click="$emit('stop', item)"
     >
-      {{ item.kind === 'batch' ? '停止后续处理' : '停止回答' }}
+      {{ item.kind === 'batch' ? '停止后续处理' : item.kind === 'chat' ? '停止回答' : '停止任务' }}
     </button>
   </article>
 </template>
@@ -96,5 +110,51 @@ const time = new Intl.DateTimeFormat('zh-CN', {
 }
 .stop-action {
   margin: 0 12px;
+}
+.task-link {
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  padding: 4px 0 16px;
+  gap: 10px;
+}
+.task-chevron {
+  display: none;
+}
+.task-kind-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: #9573d8;
+  background: #f3edfd;
+}
+.task-meta {
+  color: #b0a5bf;
+  font-size: 12px;
+}
+.task-status {
+  border-radius: 7px;
+  background: #edf8f3;
+  color: #7eb298;
+}
+.task-status.attention {
+  background: #fff0f4;
+  color: #c9849b;
+}
+.task-status.stopped {
+  background: #fff0f4;
+  color: #c9849b;
+}
+.task-status.queued,
+.task-status.running {
+  background: #f0eafa;
+  color: #9c86b9;
+}
+.task-detail-link {
+  display: block;
+  border-top: 1px solid #f0edf7;
+  padding-top: 12px;
+  font-size: 13px;
+  color: #a896be;
 }
 </style>

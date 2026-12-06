@@ -1,13 +1,19 @@
 import { computed, ref, watch, onMounted, onScopeDispose, type Ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/vue-query'
 import {
+  isFormulaRecommendation,
   recommendationInputSchema,
+  type RecommendationHistoryView,
   type RecommendationInput,
   type RecommendationTaskView,
 } from '#shared/schemas/formula-recommendations'
 import type { FormulaLearningView } from '#shared/schemas/learning'
 import { learningQueryOptions } from '~/queries/learning-queries'
-import { intelligenceKeys, recommendationsQueryOptions } from '~/queries/intelligence-queries'
+import {
+  intelligenceKeys,
+  recommendationHistoryQueryOptions,
+  recommendationsQueryOptions,
+} from '~/queries/intelligence-queries'
 import { currentQueryData, isAccountQueryDenied, formulaQueryKeys } from '~/queries/formula-queries'
 import { useAccountFetch } from './useAccountFetch'
 import { useAccountQueryOwner } from './useAccountQueryOwner'
@@ -27,6 +33,20 @@ export function useFormulaRecommendations(
   const invalidateFormulaViews = useFormulaViewsInvalidation()
   const options = computed(() => recommendationsQueryOptions(owner.value, id.value, fetcher))
   const query = useQuery(options, client)
+  const historyOpen = ref(false)
+  const historyOptions = computed(() =>
+    recommendationHistoryQueryOptions(owner.value, id.value, historyOpen.value, fetcher),
+  )
+  const historyQuery = useInfiniteQuery(historyOptions, client)
+  const history = computed(() =>
+    owner.value && !isAccountQueryDenied(historyQuery.error.value)
+      ? (currentQueryData(
+          client,
+          historyOptions.value.queryKey,
+          historyQuery.data.value,
+        )?.pages.flatMap((page) => page.tasks) ?? [])
+      : [],
+  )
   const learningOptions = computed(() => learningQueryOptions(owner.value, id.value, fetcher))
   const learningQuery = useQuery(learningOptions, client)
   const learning = computed<FormulaLearningView | undefined>(() =>
@@ -43,18 +63,10 @@ export function useFormulaRecommendations(
   const feedback = ref('')
   const busy = ref(false)
   const recoveryBlocked = ref(false)
-  const savingIndex = ref<number>()
   const running = computed(() => ['QUEUED', 'PROCESSING'].includes(task.value?.status ?? ''))
-  const applicable = computed(
-    () =>
-      !!task.value?.applicable &&
-      task.value.versionId === version.value &&
-      !!learning.value &&
-      task.value.learningRevision === learning.value.revision &&
-      !learning.value.contentChanged,
-  )
   let active: AbortController | undefined
   let epoch = 0
+  let generating = false
 
   function storageKey(account: string, formulaId: string) {
     return 'formula-recommendation-receipt:' + account + ':' + formulaId
@@ -76,8 +88,8 @@ export function useFormulaRecommendations(
     epoch++
     active?.abort()
     active = undefined
+    generating = false
     busy.value = false
-    savingIndex.value = undefined
   }
 
   watch(
@@ -85,13 +97,20 @@ export function useFormulaRecommendations(
     () => {
       cancel()
       pending.value = undefined
+      historyOpen.value = false
       feedback.value = ''
       recoveryBlocked.value = false
       if (import.meta.client) recover()
     },
     { flush: 'sync' },
   )
-  watch([version, () => learning.value?.revision], cancel, { flush: 'sync' })
+  watch(
+    [version, () => learning.value?.revision],
+    () => {
+      if (generating) cancel()
+    },
+    { flush: 'sync' },
+  )
   onMounted(recover)
   onScopeDispose(cancel)
 
@@ -118,6 +137,7 @@ export function useFormulaRecommendations(
     const body = recommendationInputSchema.parse(pending.value)
 
     active = controller
+    generating = true
     busy.value = true
     feedback.value = ''
 
@@ -145,6 +165,7 @@ export function useFormulaRecommendations(
       client.setQueryData(intelligenceKeys.recommendations(account, formulaId), value)
       sessionStorage.removeItem(storageKey(account, formulaId))
       pending.value = undefined
+      void client.invalidateQueries({ queryKey: historyOptions.value.queryKey, exact: true })
       clearNuxtData(usageInvalidated)
       void client.invalidateQueries({
         queryKey: [...formulaQueryKeys.owner(account), 'task-center'],
@@ -171,34 +192,36 @@ export function useFormulaRecommendations(
     } finally {
       if (current === epoch) {
         busy.value = false
+        generating = false
         active = undefined
       }
     }
   }
 
-  async function save(index: number) {
+  async function save(index: number, selected = task.value) {
     if (
       !owner.value ||
       busy.value ||
-      !task.value ||
-      !Number.isInteger(index) ||
-      !task.value.items[index] ||
-      (!applicable.value && !task.value.savedFormulaIds[index])
+      selected?.status !== 'COMPLETED' ||
+      selected.formulaId !== id.value ||
+      !isFormulaRecommendation(selected.items[index])
     )
       return
 
     const account = owner.value
     const formulaId = id.value
-    const taskId = task.value.id
+    const taskId = selected.id
     const current = ++epoch
     const controller = new AbortController()
 
     active = controller
     busy.value = true
-    savingIndex.value = index
     feedback.value = ''
     try {
-      await client.cancelQueries({ queryKey: options.value.queryKey, exact: true })
+      await Promise.all([
+        client.cancelQueries({ queryKey: options.value.queryKey, exact: true }),
+        client.cancelQueries({ queryKey: historyOptions.value.queryKey, exact: true }),
+      ])
       if (current !== epoch || controller.signal.aborted) return
 
       const result = await fetcher<{ id: string; replayed: boolean }>(
@@ -214,17 +237,31 @@ export function useFormulaRecommendations(
       )
 
       if (current !== epoch || controller.signal.aborted || owner.value !== account) return
+
+      function withSavedCandidate(value: RecommendationTaskView) {
+        if (value.id !== taskId) return value
+        return {
+          ...value,
+          savedFormulaIds: value.savedFormulaIds.map((saved, i) =>
+            i === index ? result.id : saved,
+          ),
+        }
+      }
+
       client.setQueryData<RecommendationTaskView | null>(
         intelligenceKeys.recommendations(account, formulaId),
+        (value) => value && withSavedCandidate(value),
+      )
+      client.setQueryData<InfiniteData<RecommendationHistoryView>>(
+        intelligenceKeys.recommendationHistory(account, formulaId),
         (value) =>
-          value?.id === taskId
-            ? {
-                ...value,
-                savedFormulaIds: value.savedFormulaIds.map((saved, i) =>
-                  i === index ? result.id : saved,
-                ),
-              }
-            : value,
+          value && {
+            ...value,
+            pages: value.pages.map((page) => ({
+              ...page,
+              tasks: page.tasks.map(withSavedCandidate),
+            })),
+          },
       )
       clearNuxtData(
         (key) => key === 'account-profile-stats-' + account || key === 'account-overview',
@@ -242,7 +279,6 @@ export function useFormulaRecommendations(
       if (current === epoch) {
         busy.value = false
         active = undefined
-        savingIndex.value = undefined
       }
     }
   }
@@ -258,8 +294,9 @@ export function useFormulaRecommendations(
     busy,
     recoveryBlocked,
     running,
-    applicable,
-    savingIndex,
+    historyOpen,
+    historyQuery,
+    history,
     generate,
     save,
   }

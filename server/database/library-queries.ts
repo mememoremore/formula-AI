@@ -20,11 +20,15 @@ export async function readCategories(
         select: {
           id: true,
           name: true,
-          _count: { select: { formulas: { where: { ownerId, deletedAt: null } } } },
+          _count: {
+            select: { formulas: { where: { ownerId, deletedAt: null, canonicalId: null } } },
+          },
         },
       }),
-      db.formula.count({ where: { ownerId, deletedAt: null } }),
-      db.formula.count({ where: { ownerId, categoryId: null, deletedAt: null } }),
+      db.formula.count({ where: { ownerId, deletedAt: null, canonicalId: null } }),
+      db.formula.count({
+        where: { ownerId, categoryId: null, deletedAt: null, canonicalId: null },
+      }),
     ],
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   )
@@ -60,7 +64,11 @@ export async function readFormulaLibrary(
   filters: FormulaLibraryFilters,
 ): Promise<FormulaLibraryPage> {
   if (!hasValidResourceIdentity(ownerId, ownerId)) throw new WorkspaceError(401, '请先登录。')
-  const conditions = [Prisma.sql`f."ownerId" = ${ownerId}::uuid`, Prisma.sql`f."deletedAt" IS NULL`]
+  const conditions = [
+    Prisma.sql`f."ownerId" = ${ownerId}::uuid`,
+    Prisma.sql`f."deletedAt" IS NULL`,
+    Prisma.sql`f."canonicalId" IS NULL`,
+  ]
   if (filters.category === 'uncategorized') conditions.push(Prisma.sql`f."categoryId" IS NULL`)
   else if (filters.category) {
     const category =

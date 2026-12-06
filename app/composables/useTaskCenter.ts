@@ -19,7 +19,7 @@ export function useTaskCenter() {
   const client = useNuxtApp().$queryClient
   const filters = computed(() => ({
     kind: taskCenterKinds.find((value) => value === route.query.kind) ?? 'all',
-    state: taskCenterViews.find((value) => value === route.query.state) ?? 'open',
+    state: taskCenterViews.find((value) => value === route.query.state) ?? 'all',
   }))
   const options = computed(() => taskCenterQueryOptions(owner.value, filters.value, fetcher))
   const query = useInfiniteQuery(options, client)

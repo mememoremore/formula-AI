@@ -49,7 +49,7 @@ test('recommendation mock emits strict single-source JSON and an empty result fo
     else {
       expect(output.recommendations).toHaveLength(1)
       expect(output.recommendations[0]?.sourceIds).toEqual([source])
-      expect(output.recommendations[0]?.reason).toContain('模拟')
+      expect(output.recommendations[0]).toMatchObject({ reason: expect.stringContaining('模拟') })
     }
   }
 }, 10000)

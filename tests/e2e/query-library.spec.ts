@@ -229,7 +229,7 @@ for (const width of [320, 390, 430, 1440])
         } else await route.continue()
       }
       await page.route('**/api/account/formulas', lostCreate)
-      await page.getByRole('button', { name: '保存到账号公式库', exact: true }).click()
+      await page.getByRole('button', { name: '保存到公式库', exact: true }).click()
       await expect(page.getByRole('button', { name: '确认上次保存', exact: true })).toBeVisible()
       expect(createBodies).toHaveLength(1)
       const diagnostic = page.locator('#main-content .diagnostic-copy')

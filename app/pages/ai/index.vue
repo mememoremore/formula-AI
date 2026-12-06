@@ -30,7 +30,10 @@ watch(
     <AppBrand :account-user="session.data.value?.user ?? null" />
     <header class="ai-intro">
       <h1>AI 助手</h1>
-      <span class="ai-star" aria-hidden="true">✧</span>
+      <NuxtLink v-if="ownerId" to="/ai/new" class="button button-primary new-conversation">
+        <AppIcon name="plus" :size="14" />
+        新对话
+      </NuxtLink>
     </header>
     <div v-if="session.status.value === 'pending'" class="status-panel" role="status">
       正在确认账号…
@@ -48,16 +51,20 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 3px 0 8px;
+  padding: 3px 0;
 }
 .ai-intro h1 {
   font-size: 26px;
   line-height: 1.4;
   margin: 2px 0;
 }
-.ai-star {
-  font-size: 26px;
-  line-height: 1;
-  color: var(--color-primary);
+.new-conversation {
+  min-height: 34px;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 </style>

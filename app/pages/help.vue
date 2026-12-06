@@ -36,7 +36,7 @@ const questions = [
   {
     title: '支持什么图片？',
     answer:
-      '当前选择器支持 JPEG 与 PNG，文件最多 10MB，解码后最多 2000 万像素。请选择只包含一条公式的清晰图片；整页识别与 PDF 批量处理不在首版范围。',
+      '当前选择器支持 JPG/JPEG 与 PNG，单张最多 10 MiB（10,485,760 字节），解码后最多 2000 万像素。请选择只包含一条公式的清晰图片；整页识别与 PDF 批量处理不在首版范围。',
   },
   {
     title: '为什么刷新后图片不见了？',
@@ -62,8 +62,9 @@ const questions = [
 </script>
 
 <template>
-  <PageHeader title="使用帮助" back-to="/profile" />
+  <PageHeader class="help-header" title="使用帮助" back-to="/profile" />
   <PageIntro
+    class="help-intro"
     :level="2"
     title="从图片或 LaTeX 开始"
     subtitle="上传、校正、理解，每一步都有清晰的思路。"
@@ -88,7 +89,7 @@ const questions = [
     <details v-for="question in questions" :key="question.title" class="help-item">
       <summary>
         {{ question.title }}
-        <AppIcon name="plus" :size="17" />
+        <AppIcon name="chevron" :size="17" />
       </summary>
       <p>{{ question.answer }}</p>
     </details>
@@ -100,6 +101,16 @@ const questions = [
 </template>
 
 <style scoped>
+.help-header.page-header {
+  margin-bottom: 4px;
+}
+.help-intro.page-intro {
+  min-height: 0;
+  margin-bottom: 16px;
+}
+.help-intro :deep(.intro-art) {
+  height: 90px;
+}
 .help-steps {
   counter-reset: steps;
   list-style: none;
@@ -157,7 +168,7 @@ summary svg {
   flex-shrink: 0;
 }
 details[open] summary svg {
-  transform: rotate(45deg);
+  transform: rotate(90deg);
 }
 .help-item p {
   font-size: 14px;

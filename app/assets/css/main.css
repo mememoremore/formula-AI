@@ -428,3 +428,208 @@ textarea.input {
     box-shadow: 0 9px 25px #39304c0b;
   }
 }
+
+.task-center-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 22px;
+  margin-bottom: 16px;
+  background: var(--gradient-feature-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.task-center-summary p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 0;
+}
+.task-center-summary strong {
+  font-size: 30px;
+  margin-right: 6px;
+}
+.workspace-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.workspace-filter input {
+  accent-color: var(--color-primary);
+  width: 18px;
+  height: 18px;
+}
+
+/* Miniapp reference: quiet lavender surfaces and consistent learning controls. */
+.space-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 10px;
+  background: white;
+  border: 1px solid #e8e4f1;
+  border-radius: 13px;
+  margin-bottom: 12px;
+}
+.space-search button {
+  color: #a4a7ba;
+  flex-shrink: 0;
+}
+.space-search input {
+  border: 0;
+  outline: 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  min-height: 36px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+}
+.space-category-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 14px;
+  margin-bottom: 2px;
+}
+.space-category-chips button {
+  flex-shrink: 0;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 99px;
+  background: #efecf6;
+  color: #a39aac;
+  font-size: 13px;
+}
+.space-category-chips button.active {
+  background: #e8defb;
+  color: #9271cc;
+  font-weight: 600;
+}
+.workspace-selection label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #9a7bcb;
+  font-size: 14px;
+}
+.workspace-selection small {
+  color: #b2a7c1;
+  font-size: 12px;
+}
+.task-center-summary {
+  color: #8974b9;
+  background: linear-gradient(110deg, #ede7fb, #f5effd);
+  border: 0;
+  padding: 20px;
+}
+.task-center-summary strong {
+  font-size: 32px;
+  font-weight: 650;
+  color: #7d63b1;
+}
+.task-center-summary > p {
+  padding-left: 18px;
+  border-left: 1px solid #ded3f0;
+  color: #9b88b4;
+}
+.workspace-filter {
+  border: 0;
+  min-height: 46px;
+  color: #837991;
+  padding: 10px 14px;
+}
+.workspace-filter input {
+  appearance: none;
+  width: 36px;
+  height: 22px;
+  background: #e5e5e8;
+  border-radius: 99px;
+  position: relative;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.workspace-filter input::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  top: 2px;
+  left: 2px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0002;
+  transition: transform 0.15s;
+}
+.workspace-filter input:checked {
+  background: #9d85df;
+}
+.workspace-filter input:checked::after {
+  transform: translateX(14px);
+}
+.workspace-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: white;
+  border: 1px solid #edeaf5;
+  border-radius: 14px;
+  color: #a398b8;
+}
+.workspace-selection .button,
+.workspace-selection .text-button {
+  min-height: 36px;
+  font-size: 13px;
+}
+.workspace-task-record {
+  background: white;
+  border: 1px solid #ece8f5;
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 8px 24px #66508a05;
+}
+.task-record-selection {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #a396b7;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+.workspace-task-record input[type='checkbox'],
+.workspace-selection input[type='checkbox'],
+.note-card input[type='checkbox'] {
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border: 1px solid #dcd1ef;
+  border-radius: 5px;
+  accent-color: #9273d7;
+  flex-shrink: 0;
+}
+.workspace-task-record input:checked,
+.workspace-selection input:checked,
+.note-card input:checked {
+  appearance: auto;
+}
+.space-formula-stage {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #faf8fd;
+  overflow: hidden;
+}

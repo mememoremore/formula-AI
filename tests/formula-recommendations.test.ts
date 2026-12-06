@@ -8,6 +8,7 @@ import { intelligenceFixture, completeRecommendation } from './support/intellige
 import {
   submitRecommendations,
   readLatestRecommendations,
+  readRecommendationHistory,
   readRecommendationTask,
   saveRecommendation,
 } from '../server/database/formula-recommendations'
@@ -182,7 +183,7 @@ test('确认保存原子幂等，保留模型标记且不修改来源，源变�
     1,
   )
 })
-test('过期候选、跨账号和客户端公式拒绝保存，空推荐成功但没有可存下标', async (t) => {
+test('旧轮候选仍可保存，历史和保存隔离账号，空推荐没有可存下标', async (t) => {
   const f = await intelligenceFixture(db, boss, t),
     other = await intelligenceFixture(db, boss, t)
   const task = await completeRecommendation(db, boss, f)
@@ -203,7 +204,32 @@ test('过期候选、跨账号和客户端公式拒绝保存，空推荐成功�
     expectedTitle: f.source.formula.title,
     latex: 'x^4',
   })
-  await assert.rejects(saveRecommendation(db, f.owner, task.id, { index: 0 }), { statusCode: 409 })
+  const next = await submit(f, {
+    ...f.input,
+    requestKey: randomUUID(),
+    expectedVersionId: (await readLearning(db, f.owner, f.source.formula.id)).currentVersionId,
+  })
+  const [nextJob] = await boss.fetch<JobPayload>(queues.recommendation, {
+    includeMetadata: true,
+    ignoreStartAfter: true,
+  })
+  assert.equal(nextJob?.data.taskId, next.id)
+  await processFormulaRecommendations(db, boss, nextJob!, mockChatAdapter)
+  const history = await readRecommendationHistory(db, f.owner, f.source.formula.id)
+  assert.deepEqual(
+    history.tasks.map(({ id }) => id),
+    [next.id, task.id],
+  )
+  assert.deepEqual(
+    history.tasks[0]?.items.map(({ kind }) => kind),
+    ['PRACTICE', 'EXPLORATION'],
+  )
+  assert.equal(history.tasks[1]?.applicable, false)
+  assert.equal(history.tasks[1]?.source.latex, f.source.version.latex)
+  await assert.rejects(readRecommendationHistory(db, other.owner, f.source.formula.id), {
+    statusCode: 404,
+  })
+  assert.equal((await saveRecommendation(db, f.owner, task.id, { index: 0 })).replayed, false)
   const empty = await completeRecommendation(db, boss, other, true)
   const view = await readRecommendationTask(db, other.owner, empty.id)
   assert.equal(view.status, 'COMPLETED')
@@ -310,7 +336,22 @@ test('真实HTTP鉴权来源严格校验，读取纯读，生成202和保存201/
   })
   assert.equal(job?.data.taskId, task.id)
   await processFormulaRecommendations(db, boss, job!, mockChatAdapter)
+  const historyResponse = await fetch(url.replace(/recommendations$/, 'recommendation-history'), {
+    headers: { cookie },
+  })
+  assert.equal(historyResponse.status, 200)
+  const recent = (await historyResponse.json()) as Awaited<
+    ReturnType<typeof readRecommendationHistory>
+  >
+  assert.deepEqual(
+    recent.tasks[0]?.items.map(({ kind }) => kind),
+    ['STRUCTURAL', 'PRACTICE', 'EXPLORATION'],
+  )
   const saveUrl = origin + '/api/account/recommendations/' + task.id + '/save'
+  assert.equal(
+    (await fetch(saveUrl, { method: 'POST', headers, body: JSON.stringify({ index: 1 }) })).status,
+    400,
+  )
   const save = () => fetch(saveUrl, { method: 'POST', headers, body: JSON.stringify({ index: 0 }) })
   const saved = await save()
   assert.equal(saved.status, 201)

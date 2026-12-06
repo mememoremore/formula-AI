@@ -12,6 +12,7 @@ export function readBusinessTask(
   if (kind === 'chat') return tx.chatTurn.findFirst({ where })
   if (kind === 'learning') return tx.learningQuestionTask.findFirst({ where })
   if (kind === 'recommendation') return tx.recommendationTask.findFirst({ where })
+  if (kind === 'repair') return tx.formulaRepairTask.findFirst({ where })
   if (kind === 'knowledge') return tx.knowledgeBuild.findFirst({ where })
   if (kind === 'document') return tx.documentExportTask.findFirst({ where })
   return tx.exportTask.findFirst({ where })
@@ -86,6 +87,7 @@ export async function transitionFailure(
   if (kind === 'learning') return (await tx.learningQuestionTask.updateMany({ where, data })).count
   if (kind === 'recommendation')
     return (await tx.recommendationTask.updateMany({ where, data })).count
+  if (kind === 'repair') return (await tx.formulaRepairTask.updateMany({ where, data })).count
   if (kind === 'knowledge') return (await tx.knowledgeBuild.updateMany({ where, data })).count
   if (kind === 'document') return (await tx.documentExportTask.updateMany({ where, data })).count
   const changed = (await tx.chatTurn.updateMany({ where, data })).count

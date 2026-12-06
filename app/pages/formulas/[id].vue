@@ -18,9 +18,14 @@ onMounted(() => {
   watch(
     () => route.hash,
     (hash) => {
+      if (hash === '#image-repair') showRepair.value = true
       if (hash === '#recommendations')
         void navigateTo(
-          { path: '/', query: { recommendationFormula: id.value }, hash: '#recommendations' },
+          {
+            path: '/',
+            query: { recommendationFormula: formula.value?.id ?? id.value },
+            hash: '#recommendations',
+          },
           { replace: true },
         )
     },
@@ -40,9 +45,22 @@ const { request, formula, update } = useAccountFormula(id, ownerId)
 
 await request
 
+watch(
+  () => formula.value?.id,
+  (canonicalId) => {
+    if (import.meta.client && canonicalId && canonicalId !== id.value)
+      void navigateTo(
+        { path: '/formulas/' + canonicalId, query: route.query, hash: route.hash },
+        { replace: true },
+      )
+  },
+  { immediate: true, flush: 'post' },
+)
+
 const manual = computed(() => formula.value?.versions[0]?.origin === 'MANUAL')
 const current = computed(() => formula.value?.versions.at(-1))
 const showEditor = ref(false),
+  showRepair = ref(false),
   showDelete = ref(false),
   deleting = deletion.busy,
   deleteError = ref('')
@@ -50,6 +68,7 @@ const identity = computed(() => id.value + ':' + (ownerId.value ?? 'unconfirmed'
 
 watch(identity, () => {
   showEditor.value = false
+  showRepair.value = false
   showDelete.value = false
 })
 
@@ -64,7 +83,7 @@ async function removeFormula() {
   if (deleting.value || !ownerId.value) return
   deleteError.value = ''
   try {
-    await deletion.execute(id.value)
+    await deletion.execute(formula.value?.id ?? id.value)
     showToast('已移入回收站，可在10天内恢复。')
     await navigateTo('/library?space=account')
   } catch (error) {
@@ -102,6 +121,12 @@ const errorCode = computed(
     </NuxtLink>
   </div>
   <template v-else-if="formula && current && !request.error.value">
+    <FormulaDuplicateCheck
+      :key="formula.id + current.id"
+      :formula-id="formula.id"
+      :owner-id="ownerId"
+      :version-id="current.id"
+    />
     <FormulaDetailContent
       :key="identity"
       :title="displayFormulaTitle(formula.title, formula.versions[0]?.origin === 'RECOGNITION')"
@@ -111,7 +136,9 @@ const errorCode = computed(
       "
       :latex="current.latex"
       :badge="!manual && current.isMock ? '模拟结果' : undefined"
+      :repairable="!!formula.image"
       deletable
+      @repair="showRepair = true"
       @edit="showEditor = true"
       @remove="showDelete = true"
     >
@@ -121,7 +148,7 @@ const errorCode = computed(
       <template #primary>
         <AccountFormulaRelations
           :key="identity + ':relations'"
-          :formula-id="id"
+          :formula-id="formula.id"
           :owner-id="ownerId"
           :version-id="current.id"
         />
@@ -135,7 +162,20 @@ const errorCode = computed(
         <AccountExport :formula="formula" />
       </template>
     </FormulaDetailContent>
-    <AccountFormulaLearning :key="identity + ':learning'" :formula-id="id" :owner-id="ownerId" />
+    <AccountFormulaLearning
+      :key="identity + ':learning'"
+      :formula-id="formula.id"
+      :owner-id="ownerId"
+    />
+    <AppModal :open="showRepair" title="AI 看图纠错" @close="showRepair = false">
+      <FormulaImageRepair
+        v-if="showRepair"
+        :key="identity + ':repair'"
+        :formula="formula"
+        :owner-id="ownerId"
+        @saved="request.refresh()"
+      />
+    </AppModal>
     <AccountFormulaEditor
       :key="identity + ':editor'"
       :open="showEditor"

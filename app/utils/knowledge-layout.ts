@@ -1,6 +1,6 @@
 import type { GraphNode, GraphPosition, GraphRelation } from '#shared/schemas/knowledge-graph'
 
-export const knowledgeNodeWidth = 122
+export const knowledgeNodeWidth = 48
 
 /** Connected nodes stay together. Isolated nodes share a grid instead of taking one row each. */
 export function knowledgeLayout(nodes: GraphNode[], relations: GraphRelation[]) {

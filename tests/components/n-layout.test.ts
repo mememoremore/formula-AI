@@ -1,6 +1,6 @@
 import { afterEach, test, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import BatchResultActions from '../../app/components/BatchResultActions.vue'
 import HomeFormulaRecommendations from '../../app/components/HomeFormulaRecommendations.vue'
 import type { RecognitionBatchRegion } from '../../shared/types/recognition-batch'
@@ -93,6 +93,7 @@ test('home source survives URL selection, exposes unavailable sources safely and
   const request = { error: computed(() => undefined), refresh: vi.fn() }
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('useRouter', () => ({ replace }))
+  vi.stubGlobal('useState', (_key: string, init: () => null) => ref(init()))
   vi.stubGlobal('useAccountFormula', (source: { value: string }, owner: { value: string }) => ({
     request,
     formula: computed(() =>

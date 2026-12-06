@@ -4,6 +4,8 @@ export interface ExplanationIntent {
   formulaId: string
   versionId: string
   requestKey: string
+  domain?: string
+  regenerate?: boolean
 }
 export function parseExplanationIntent(
   raw: string | null,
@@ -21,6 +23,9 @@ export function parseExplanationIntent(
     if (
       row.ownerId !== ownerId ||
       row.formulaId !== formulaId ||
+      (row.domain !== undefined &&
+        (typeof row.domain !== 'string' || !row.domain.trim() || row.domain.length > 60)) ||
+      (row.regenerate !== undefined && typeof row.regenerate !== 'boolean') ||
       !['ownerId', 'formulaId', 'versionId', 'requestKey'].every(
         (key) =>
           typeof row[key] === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(row[key] as string),

@@ -8,6 +8,7 @@ await session
 
 const { data: account, error, status, refresh } = session
 const menus = [
+  { to: '/learning-notes', label: '学习笔记', icon: 'book' },
   { to: '/tasks', label: '任务中心', icon: 'tasks' },
   { to: '/recycle-bin', label: '回收站', icon: 'trash' },
   { to: '/help', label: '使用帮助', icon: 'help' },
@@ -82,11 +83,11 @@ const personal = [
         登录，开启公式空间
       </NuxtLink>
     </section>
-    <section class="review-entry" aria-label="间隔复习">
+    <section class="review-entry" aria-label="公式复习">
       <div class="review-copy">
         <h2>
           <AppIcon name="book" :size="17" />
-          间隔复习
+          公式复习
         </h2>
         <p v-if="dueReviews !== undefined" class="review-summary">
           <template v-if="dueReviews > 0">
@@ -204,7 +205,7 @@ const personal = [
   min-height: 128px;
   margin-bottom: 11px;
   padding: 15px 18px 15px 16px;
-  border: 1px solid #e3daf5;
+  border: 1px solid var(--color-feature-card-border);
   border-radius: 16px;
   background: var(--gradient-feature-card);
   box-shadow: 0 3px 9px #4329810d;

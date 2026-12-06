@@ -53,8 +53,9 @@ async function copyFeedback() {
 </script>
 
 <template>
-  <PageHeader title="意见反馈" back-to="/profile" />
+  <PageHeader class="feedback-header" title="意见反馈" back-to="/profile" />
   <PageIntro
+    class="feedback-intro"
     :level="2"
     title="让体验更好一点"
     subtitle="发现问题或有新想法？整理后提交到项目反馈页。"
@@ -120,6 +121,16 @@ async function copyFeedback() {
 </template>
 
 <style scoped>
+.feedback-header.page-header {
+  margin-bottom: 4px;
+}
+.feedback-intro.page-intro {
+  min-height: 0;
+  margin-bottom: 16px;
+}
+.feedback-intro :deep(.intro-art) {
+  height: 90px;
+}
 .feedback-form {
   padding: 22px;
 }

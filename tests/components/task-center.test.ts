@@ -159,7 +159,7 @@ test('idle lists refresh at 30 seconds and history paging pauses polling; return
   await flushPromises()
   expect(state.items.value.map((item) => item.id)).toEqual(['first'])
   expect(state.hasHistory.value).toBe(false)
-  expect(transport.mock.calls.at(-1)![1].query).toEqual({ kind: 'all', state: 'open' })
+  expect(transport.mock.calls.at(-1)![1].query).toEqual({ kind: 'all', state: 'all' })
   wrapper.unmount()
 })
 

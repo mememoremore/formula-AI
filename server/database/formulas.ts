@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client'
 import { DatabaseOperationError } from './errors'
+import { WorkspaceError } from '../services/workspace-error'
 import { hasValidResourceIdentity } from './private-resources'
+import { resolveFormulaIdentity, detachIdentityAliases } from './formula-identity'
 
 interface CreateFormulaInput {
   ownerId: string
@@ -101,8 +103,9 @@ export async function appendFormulaVersion(db: PrismaClient, input: AppendVersio
     try {
       return await db.$transaction(
         async (tx) => {
+          const canonicalId = await resolveFormulaIdentity(tx, input.ownerId, input.formulaId)
           const formula = await tx.formula.findFirst({
-            where: { id: input.formulaId, ownerId: input.ownerId, deletedAt: null },
+            where: { id: canonicalId, ownerId: input.ownerId, deletedAt: null },
           })
           if (!formula) throw new DatabaseOperationError('NOT_FOUND', '未找到这条公式。')
 
@@ -129,6 +132,7 @@ export async function appendFormulaVersion(db: PrismaClient, input: AppendVersio
             return latest
           }
 
+          await detachIdentityAliases(tx, input.ownerId, formula.id)
           const version = await tx.formulaVersion.create({
             data: {
               formulaId: formula.id,
@@ -148,6 +152,9 @@ export async function appendFormulaVersion(db: PrismaClient, input: AppendVersio
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       )
     } catch (error) {
+      if (error instanceof WorkspaceError && error.statusCode === 404)
+        throw new DatabaseOperationError('NOT_FOUND', '未找到这条公式。')
+
       // 同时读到旧标题的事务不能都提交；冲突重试必须重新校验原标题和版本。
       const retryable =
         error instanceof Prisma.PrismaClientKnownRequestError &&

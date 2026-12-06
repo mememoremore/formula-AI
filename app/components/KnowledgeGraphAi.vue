@@ -346,8 +346,8 @@ function description(candidate: KnowledgeCandidate) {
       <p v-if="message" role="status">{{ message }}</p>
       <p v-else-if="builds[0]?.errorMessage" role="alert">{{ builds[0].errorMessage }}</p>
     </template>
-    <div v-if="suggestions.length" class="suggestions-toolbar">
-      <label class="suggestions-select">
+    <div v-if="suggestions.length" class="graph-selection">
+      <label class="graph-select-all">
         <input
           type="checkbox"
           :checked="allChecked"
@@ -357,10 +357,10 @@ function description(candidate: KnowledgeCandidate) {
         />
         全选
       </label>
-      <span class="selection-count">已选 {{ selectedSuggestions.length }} 条</span>
+      <span class="graph-selection-count">已选 {{ selectedSuggestions.length }} 条</span>
       <button
         type="button"
-        class="suggestions-delete"
+        class="graph-selection-delete"
         :disabled="busy || batchBusy || !selectedSuggestions.length"
         @click="reviewBatch(selectedSuggestions, 'reject')"
       >
@@ -368,18 +368,20 @@ function description(candidate: KnowledgeCandidate) {
       </button>
     </div>
     <p v-if="ready && !running && !suggestions.length">暂无待确认建议</p>
-    <article v-for="item in suggestions" :key="item.id" class="suggestion-card">
-      <input
-        v-model="checked"
-        type="checkbox"
-        :value="item.id"
-        :aria-label="'选择建议：' + item.labels.join('、') + '，' + item.after.name"
-        :disabled="busy || batchBusy"
-      />
-      <div class="suggestion-content">
+    <article v-for="item in suggestions" :key="item.id" class="graph-list-row suggestion-card">
+      <label class="graph-row-check">
+        <input
+          v-model="checked"
+          type="checkbox"
+          :value="item.id"
+          :aria-label="'选择建议：' + item.labels.join('、') + '，' + item.after.name"
+          :disabled="busy || batchBusy"
+        />
+      </label>
+      <div class="graph-row-content suggestion-content">
         <strong>{{ item.labels[0] }}</strong>
         <template v-if="item.after.kind === 'relation'">
-          <span class="suggestion-type">
+          <span class="graph-row-relation">
             <span aria-hidden="true">
               {{
                 item.after.direction === 'both' ? '↕' : item.after.direction === 'none' ? '·' : '↓'
@@ -389,10 +391,10 @@ function description(candidate: KnowledgeCandidate) {
           </span>
           <strong>{{ item.labels[1] }}</strong>
         </template>
-        <span v-else class="suggestion-type">{{ item.after.name }}</span>
+        <span v-else class="graph-row-relation">{{ item.after.name }}</span>
         <details>
           <summary>
-            {{ item.after.kind === 'relation' ? '点击查看关系属性' : '点击查看属性建议' }}
+            {{ item.after.kind === 'relation' ? '查看关系属性' : '点击查看属性建议' }}
             <span aria-hidden="true">›</span>
           </summary>
           <p>现有：{{ description(item.before) }}</p>
@@ -592,88 +594,26 @@ function description(candidate: KnowledgeCandidate) {
   text-align: center;
   font-size: 12px;
 }
-.suggestions-heading,
-.suggestions-toolbar {
+.suggestions-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.suggestions-heading h3,
-.suggestion-type,
-.suggestion-card summary {
-  color: #7a63bf;
+.suggestions-heading h3 {
+  color: #745bb1;
+  font-size: 16px;
+  font-weight: 600;
+}
+.suggestions-heading .text-button {
+  font-size: 14px;
 }
 .suggestions-heading h3 span {
   margin-inline-start: 4px;
   font-variant-numeric: tabular-nums;
 }
-.suggestion-card,
-.suggestions-toolbar {
-  border: 1px solid #eee9f5;
-  background: var(--color-surface);
-}
-.suggestions-toolbar {
-  justify-content: flex-start;
-  min-height: 46px;
-  padding: 5px 10px;
-  border-radius: 12px;
-}
-.suggestions-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  color: #7a63bf;
-  font-size: 14px;
-}
-.selection-count {
-  color: var(--color-muted);
-  font-size: 12px;
-}
-.suggestions-delete {
-  min-height: 30px;
-  margin-inline-start: auto;
-  padding-inline: 10px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-  font: inherit;
-  font-size: 13px;
-}
-.suggestions-delete:disabled {
-  background: #f5f4f7;
-  color: var(--color-muted);
-}
-.suggestion-card {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 15px 14px;
-  border-radius: 16px;
-  box-shadow: var(--shadow-card);
-}
-.suggestions-toolbar input,
-.suggestion-card input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: #947ce1;
-}
-.suggestion-card input {
-  margin-top: 3px;
-}
-.suggestion-content {
-  display: grid;
-  gap: 8px;
-}
 .suggestion-content strong {
-  color: #51445e;
-  font-size: 15px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
+  font-weight: 400;
 }
 .bulk-review {
   display: flex;
@@ -682,16 +622,9 @@ function description(candidate: KnowledgeCandidate) {
   gap: 10px;
   padding-top: 8px;
 }
-.suggestion-type,
 .suggestion-card summary {
+  color: #777087;
   font-size: 13px;
-}
-.suggestion-type span {
-  margin-inline-end: 4px;
-}
-.suggestion-card summary {
-  padding-block: 5px;
-  color: #776487;
   cursor: pointer;
   list-style: none;
 }

@@ -76,6 +76,7 @@ async function reload() {
       v-show="visible"
       :key="user.id + ':' + revision"
       :user="user"
+      learning-fields
       :inert="!visible"
       @saved="onSaved"
       @expired="expired"

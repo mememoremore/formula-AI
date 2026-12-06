@@ -20,7 +20,7 @@ function back(event: MouseEvent) {
       >
         <AppIcon name="chevronLeft" :size="20" />
       </a>
-      <h1>{{ title }}</h1>
+      <h1 v-if="title">{{ title }}</h1>
       <slot />
     </div>
     <p v-if="subtitle" class="header-subtitle">{{ subtitle }}</p>

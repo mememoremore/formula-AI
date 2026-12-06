@@ -8,7 +8,7 @@ import type { SavedFormula } from '../../shared/types/workspace'
 
 test.afterEach(async ({ page }, info) => captureFailure(page, info))
 
-test('资料schema保留头像省略/null与未确认写入草稿，多屏宽显示正常', async ({ page }) => {
+test('编辑资料保存学习字段，保留头像兼容性和未确认写入草稿 / 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const headers = { origin: testEnvironment.apiUrl }
   const email = 'profile-schema-' + randomUUID() + '@formula.test'
@@ -93,6 +93,57 @@ test('资料schema保留头像省略/null与未确认写入草稿，多屏宽显
   expect((await resetSaved).status()).toBe(200)
   await expect(save).toBeDisabled()
   expect((await (await page.request.get('/api/account/session')).json()).user.image).toBeNull()
+  const grade = page.getByRole('textbox', { name: '所在年级（选填）' })
+  const purpose = page.getByRole('textbox', { name: '学习目的（选填）' })
+  await expect(grade).toBeEnabled()
+  await expect(grade).toHaveValue('')
+  await expect(purpose).toHaveValue('')
+  await page.getByRole('button', { name: '更换头像', exact: true }).click()
+  const avatarOptions = page.getByRole('dialog', { name: '更换头像' })
+  await expect(avatarOptions.getByText(/JPG.*PNG.*10 MiB/)).toBeVisible()
+  await avatarOptions.getByRole('button', { name: '取消', exact: true }).click()
+
+  const learningPath = '/api/account/learning-profile'
+  const writeLearning = (
+    revision: number,
+    nextGrade: string,
+    nextPurpose: string,
+    nextName: string,
+  ) =>
+    page.request.patch('/api/account/profile', {
+      headers,
+      data: {
+        name: nextName,
+        learning: { grade: nextGrade, learningPurpose: nextPurpose, expectedRevision: revision },
+      },
+    })
+
+  await grade.fill('  大一  ')
+  await purpose.fill('巩固高等数学')
+  await save.click()
+  await expect(grade).toHaveValue('大一')
+  await expect(save).toBeDisabled()
+  expect(await (await page.request.get(learningPath)).json()).toEqual({
+    grade: '大一',
+    learningPurpose: '巩固高等数学',
+    revision: 1,
+  })
+  await visit(page, '/profile/edit')
+  await expect(purpose).toHaveValue('巩固高等数学')
+  await expect(grade).toHaveValue('大一')
+
+  expect((await writeLearning(1, '大二', '准备考研', '原样草稿')).status()).toBe(200)
+  const stale = await writeLearning(1, '高三', '其他学习目标', '过期昵称')
+  expect(stale.status()).toBe(409)
+  expect(await (await page.request.get(learningPath)).json()).toEqual({
+    grade: '大二',
+    learningPurpose: '准备考研',
+    revision: 2,
+  })
+  expect((await (await page.request.get('/api/account/session')).json()).user.name).toBe('原样草稿')
+  await visit(page, '/profile/edit')
+  await expect(purpose).toHaveValue('准备考研')
+
   for (const width of [320, 390, 430, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(name).toBeVisible()
@@ -111,7 +162,7 @@ test('资料schema保留头像省略/null与未确认写入草稿，多屏宽显
   await expect(avatar).toHaveAttribute('src', '/images/default-avatar.svg')
   await expect(profile.getByRole('heading', { name: '原样草稿' })).toBeVisible()
   await expect(editProfile).toHaveAttribute('href', '/profile/edit')
-  const reviewEntry = page.getByRole('region', { name: '间隔复习', exact: true })
+  const reviewEntry = page.getByRole('region', { name: '公式复习', exact: true })
   await expect(reviewEntry).toContainText('今天没有待复习的公式，继续积累吧！')
   await expect(reviewEntry.getByRole('link', { name: '进入复习', exact: true })).toHaveAttribute(
     'href',

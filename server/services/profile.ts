@@ -15,6 +15,9 @@ import {
 import { prepareFile, putAndPublish } from '../resources/files'
 import { MAX_AVATAR_BYTES, resourcePolicy, ResourceLimitError } from '../resources/policy'
 import { retireAvatar } from '../resources/avatar-lifecycle'
+
+const profileConflict = () => new WorkspaceError(409, '资料已在其他窗口更新，请重新读取后保存。')
+
 /** 头像的元数据与新资料原子发布；失败不删除仍在使用的旧头像。 */
 export async function saveProfile(
   db: PrismaClient,
@@ -24,13 +27,33 @@ export async function saveProfile(
   admitted?: ResourceLease,
 ) {
   const previous = await db.user.findUniqueOrThrow({ where: { id: ownerId } })
+  if (input.learning && input.learning.expectedRevision !== previous.learningProfileRevision)
+    throw profileConflict()
+
   const update = async (tx: ResourceTransaction, image: string | null) => {
     const updated = await tx.user.updateMany({
-      where: { id: ownerId, updatedAt: previous.updatedAt },
-      data: { displayName: input.name, image },
+      where: {
+        id: ownerId,
+        updatedAt: previous.updatedAt,
+        ...(input.learning ? { learningProfileRevision: input.learning.expectedRevision } : {}),
+      },
+      data: {
+        displayName: input.name,
+        image,
+        ...(input.learning
+          ? {
+              grade: input.learning.grade,
+              learningPurpose: input.learning.learningPurpose,
+              learningProfileRevision: { increment: 1 },
+            }
+          : {}),
+      },
     })
-    if (!updated.count) throw new WorkspaceError(409, '资料已在其他窗口更新，请重新读取后保存。')
-    return { saved: true }
+    if (!updated.count) throw profileConflict()
+    return {
+      saved: true,
+      ...(input.learning ? { learningRevision: input.learning.expectedRevision + 1 } : {}),
+    }
   }
   if (input.avatar === undefined || input.avatar === null) {
     const result = await resourceTransaction(db, ownerId, (tx) =>

@@ -9,11 +9,19 @@ import { workspaceFeedback } from '../utils/workspace-feedback'
 
 interface StopCommand {
   path: string
-  body: { expectedRevision: number } | Record<string, never>
+  body:
+    | { expectedRevision: number }
+    | { kind: Exclude<TaskCenterItem['kind'], 'batch' | 'chat'> }
+    | Record<string, never>
   conversationId?: string
 }
 
 function stopCommand(item: TaskCenterItem): StopCommand | undefined {
+  if (item.stop?.kind === 'task')
+    return {
+      path: '/api/account/tasks/' + encodeURIComponent(item.id) + '/stop',
+      body: { kind: item.stop.operation },
+    }
   if (item.kind === 'batch' && item.stop?.kind === 'batch')
     return {
       path: '/api/account/recognition-batches/' + encodeURIComponent(item.id) + '/stop',

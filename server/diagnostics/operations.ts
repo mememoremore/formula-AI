@@ -13,6 +13,7 @@ type Operation =
   | 'export'
   | 'learning'
   | 'recommendation'
+  | 'repair'
   | 'knowledge'
   | 'document'
   | 'orphan-cleanup'
@@ -71,6 +72,7 @@ const operations = new Set([
   'export',
   'learning',
   'recommendation',
+  'repair',
   'knowledge',
   'document',
   'orphan-cleanup',

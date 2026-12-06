@@ -260,7 +260,11 @@ test('四类任务状态、停止能力和混合统计遵循统一语义，用�
     )
     for (const item of page.items) {
       assert.equal(item.status, expected.get(kind + ':' + item.id))
-      if (item.kind === 'recognition' || item.kind === 'export') assert.equal(item.stop, null)
+      if (
+        (item.kind === 'recognition' || item.kind === 'export') &&
+        ['queued', 'running'].includes(item.status)
+      )
+        assert.deepEqual(item.stop, { kind: 'task', operation: item.kind })
       else if (['queued', 'running', 'paused'].includes(item.status) && item.kind === 'batch')
         assert.deepEqual(item.stop, { kind: 'batch', revision: 7 })
       else if (item.kind === 'chat' && ['queued', 'running'].includes(item.status))

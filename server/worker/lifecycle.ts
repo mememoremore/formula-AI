@@ -52,6 +52,7 @@ export async function beginAttempt(db: PrismaClient, kind: JobKind, job: Running
       if (changed) await bumpChatTurn(tx, job.data.ownerId, job.data.taskId)
       return changed
     }
+    if (kind === 'repair') return (await tx.formulaRepairTask.updateMany({ where, data })).count > 0
     if (kind === 'learning')
       return (await tx.learningQuestionTask.updateMany({ where, data })).count > 0
     if (kind === 'recommendation')

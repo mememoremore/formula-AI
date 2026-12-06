@@ -33,6 +33,7 @@ onMounted(() => {
     @click="$event.target === dialog && emit('close')"
   >
     <div class="modal-heading">
+      <slot name="heading-prefix" />
       <h2 :id="titleId">{{ title }}</h2>
       <button type="button" class="icon-button" aria-label="关闭弹窗" @click="emit('close')">
         <AppIcon name="close" />

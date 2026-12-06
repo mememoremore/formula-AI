@@ -1,89 +1,53 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed } from 'vue'
 import ChatMessageContent from './ChatMessageContent.vue'
-import type { RecommendationItem } from '#shared/schemas/formula-recommendations'
+import {
+  isFormulaRecommendation,
+  type RecommendationItem,
+} from '#shared/schemas/formula-recommendations'
+import { recommendationKindLabels } from '~/utils/recommendation-labels'
 
-defineProps<{
-  source?: { id: string; title: string; latex: string }
+const props = defineProps<{
   item: RecommendationItem
   index: number
-  applicable: boolean
   busy: boolean
   savedId?: string | null
-  feedback?: string
 }>()
 
-const emit = defineEmits<{ save: [] }>()
-const detailsOpen = ref(false)
-const kinds = {
-  DERIVATION: '推导拓展',
-  STRUCTURAL: '结构关联',
-  SEMANTIC: '含义相关',
-  SIMPLIFICATION: '公式化简',
-}
+const emit = defineEmits<{ detail: [] }>()
+const formula = computed(() => (isFormulaRecommendation(props.item) ? props.item : undefined))
+const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined : props.item))
 </script>
 <template>
   <article class="candidate" :aria-label="'推荐候选 ' + (index + 1)">
     <div class="candidate-heading">
       <h3>{{ item.title }}</h3>
-      <span class="candidate-kind">{{ kinds[item.kind] }}</span>
+      <span class="candidate-kind">{{ recommendationKindLabels[item.kind] }}</span>
     </div>
-    <div class="candidate-formula"><MathFormula :latex="item.latex" /></div>
-    <div class="candidate-reason"><ChatMessageContent :content="item.reason" /></div>
+    <template v-if="formula">
+      <div class="candidate-formula"><MathFormula :latex="formula.latex" /></div>
+      <div class="candidate-reason"><ChatMessageContent :content="formula.reason" /></div>
+    </template>
+    <div v-else-if="exercise" class="candidate-prompt">
+      <ChatMessageContent :content="exercise.prompt" />
+    </div>
     <div class="candidate-actions">
-      <button type="button" class="text-button" @click="detailsOpen = true">查看详情</button>
+      <button type="button" class="text-button" @click="emit('detail')">
+        {{ formula ? '查看详情' : '查看解析' }}
+      </button>
       <NuxtLink v-if="savedId" :to="'/formulas/' + savedId" class="text-button">
         查看已保存公式
       </NuxtLink>
       <button
-        v-else
+        v-else-if="formula"
         type="button"
         class="button button-primary candidate-save"
-        :disabled="busy || !applicable"
-        @click="detailsOpen = true"
+        :disabled="busy"
+        @click="emit('detail')"
       >
         加入公式库
       </button>
     </div>
-    <AppModal :open="detailsOpen" title="推荐详情" sheet @close="detailsOpen = false">
-      <div class="stack candidate-detail">
-        <h3>{{ item.title }}</h3>
-        <MathFormula :latex="item.latex" />
-        <ChatMessageContent :content="item.reason" />
-        <section class="stack">
-          <h4>适用条件</h4>
-          <ChatMessageContent :content="item.conditions" />
-        </section>
-        <section v-if="source" class="stack">
-          <h4>来源公式</h4>
-          <NuxtLink :to="'/formulas/' + source.id">{{ source.title }}</NuxtLink>
-          <MathFormula :latex="source.latex" />
-        </section>
-        <section class="stack">
-          <h4>推导与说明</h4>
-          <ol class="stack">
-            <li v-for="(step, stepIndex) in item.steps" :key="stepIndex">
-              <MathFormula :latex="step.latex" />
-              <ChatMessageContent :content="step.explanation" />
-            </li>
-          </ol>
-        </section>
-        <p class="info-note">AI 推荐仅供参考，请核对条件与推导后保存。</p>
-        <p v-if="feedback" role="status">{{ feedback }}</p>
-        <NuxtLink v-if="savedId" :to="'/formulas/' + savedId" class="button button-primary">
-          查看已保存公式
-        </NuxtLink>
-        <button
-          v-else
-          type="button"
-          class="button button-primary"
-          :disabled="busy || !applicable"
-          @click="emit('save')"
-        >
-          {{ busy ? '正在保存…' : '确认保存候选' }}
-        </button>
-      </div>
-    </AppModal>
   </article>
 </template>
 <style scoped>
@@ -101,7 +65,8 @@ const kinds = {
 }
 .candidate-heading h3 {
   min-width: 0;
-  font-size: 17px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
   line-height: 1.5;
 }
 .candidate-kind {
@@ -116,7 +81,15 @@ const kinds = {
   min-width: 0;
   padding: 8px;
   border-radius: 14px;
+  background: #f9f7fd;
+}
+.candidate-prompt {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
   background: var(--color-background);
+  font-size: 14px;
+  line-height: 1.7;
 }
 .candidate-reason {
   display: -webkit-box;
@@ -137,13 +110,5 @@ const kinds = {
   min-height: 42px;
   padding: 8px 16px;
   font-size: 14px;
-}
-.candidate-detail {
-  min-width: 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-ol {
-  padding-left: 22px;
 }
 </style>

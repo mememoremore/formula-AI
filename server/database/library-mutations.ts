@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client'
 import { hasValidResourceIdentity } from './private-resources'
+import { resolveFormulaIdentity } from './formula-identity'
 import { checkedCategoryName } from '../services/library-input'
 import { WorkspaceError } from '../services/workspace-error'
 import type { AccountCategory } from '../../shared/types/library'
@@ -89,6 +90,7 @@ export async function assignFormulaCategory(
   categoryId: string | null,
 ) {
   return categoryTransaction(db, async (tx) => {
+    id = await resolveFormulaIdentity(tx, ownerId, id)
     await ownedFormula(tx, ownerId, id)
     if (categoryId !== null) await ownedCategory(tx, ownerId, categoryId)
     await tx.formula.update({ where: { id_ownerId: { id, ownerId } }, data: { categoryId } })
@@ -102,6 +104,7 @@ export async function setFormulaFavorite(
 ) {
   // 显式设置目标状态，重复请求不会反向切换；唯一主键保证并发收藏也只有一条。
   await db.$transaction(async (tx) => {
+    id = await resolveFormulaIdentity(tx, ownerId, id)
     await ownedFormula(tx, ownerId, id)
     if (favorite)
       await tx.favorite.createMany({ data: [{ ownerId, formulaId: id }], skipDuplicates: true })

@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Compass,
   Copy,
   Download,
   Dices,
@@ -46,6 +47,7 @@ import {
 
 const icons = {
   home: House,
+  compass: Compass,
   book: BookOpen,
   sparkles: Sparkles,
   filter: SlidersHorizontal,

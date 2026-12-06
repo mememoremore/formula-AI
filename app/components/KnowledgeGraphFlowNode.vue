@@ -16,9 +16,8 @@ defineProps<{ data: { model: GraphNode; editing: boolean; source: boolean }; sel
       :connectable="data.editing"
       class="target-port"
     />
+    <span class="node-dot">{{ data.model.kind === 'category' ? '类' : '式' }}</span>
     <strong>{{ data.model.label }}</strong>
-    <small v-if="data.model.kind === 'category'">{{ data.model.count }} 条公式</small>
-    <small v-else>{{ data.model.category }}</small>
     <Handle
       type="source"
       :position="Position.Right"
@@ -93,5 +92,41 @@ small::before {
   background: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-surface);
   pointer-events: none;
+}
+.flow-node {
+  width: 48px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  justify-items: center;
+  position: relative;
+}
+.node-dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: white;
+  background: #9978d8;
+  font-size: 12px;
+  border: 2px solid transparent;
+}
+.selected .node-dot {
+  border-color: #6249bf;
+}
+.flow-node strong {
+  position: absolute;
+  top: 35px;
+  left: -46px;
+  width: 140px;
+  max-width: 140px;
+  text-align: center;
+  font-size: 10px;
+  color: #94869f;
+  font-weight: 400;
 }
 </style>

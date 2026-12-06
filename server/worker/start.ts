@@ -1,3 +1,4 @@
+import { processFormulaRepair } from './formula-repair'
 import { processKnowledgeBuild } from './knowledge-build'
 import { processFormulaRecommendations } from './formula-recommendations'
 import { processRecognitionBatch } from './recognition-batches'
@@ -32,6 +33,9 @@ export async function registerWorkers(
   })
   await boss.work<JobPayload, void, typeof options>(queues.recognition, options, async (jobs) => {
     for (const job of jobs) await processRecognition(db, boss, store, job, recognitionAdapter)
+  })
+  await boss.work<JobPayload, void, typeof options>(queues.repair, options, async (jobs) => {
+    for (const job of jobs) await processFormulaRepair(db, boss, store, job)
   })
   await boss.work<JobPayload, void, typeof options>(queues.chat, options, async (jobs) => {
     for (const job of jobs) await processChat(db, boss, job, chatAdapter)

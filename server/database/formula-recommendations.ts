@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto'
 import type { PgBoss } from 'pg-boss'
 import type { Prisma, PrismaClient, RecommendationTask } from '../generated/prisma/client'
 import {
+  isFormulaRecommendation,
+  recommendationKey,
   recommendationInputSchema,
   recommendationSnapshotSchema,
   saveRecommendationInputSchema,
   validateRecommendationOutput,
+  type RecommendationHistoryView,
   type RecommendationTaskView,
 } from '../../shared/schemas/formula-recommendations'
 import { exactFormulaText } from '../../shared/schemas/formula-relations'
@@ -136,6 +139,23 @@ export function submitRecommendations(
       where: { id: learning.currentVersionId },
       select: { latex: true },
     })
+    const previous = await tx.recommendationTask.findMany({
+      where: { ownerId, formulaId, status: 'COMPLETED' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 2,
+      select: { items: true },
+    })
+    const recent = [
+      ...new Set(
+        previous.flatMap(({ items }) =>
+          validateRecommendationOutput(
+            { recommendations: items ?? [] },
+            formulaId,
+          ).recommendations.map(recommendationKey),
+        ),
+      ),
+    ]
+
     const snapshot = recommendationSnapshotSchema.parse({
       formulaId,
       versionId: learning.currentVersionId,
@@ -145,6 +165,7 @@ export function submitRecommendations(
       notes: learning.notes,
       conditions: learning.conditions,
       masteryNotes: learning.masteryNotes,
+      recent,
     })
     const task = await tx.recommendationTask.create({
       data: {
@@ -193,6 +214,41 @@ export function readLatestRecommendations(db: PrismaClient, ownerId: string, for
   )
 }
 
+export function readRecommendationHistory(
+  db: PrismaClient,
+  ownerId: string,
+  formulaId: string,
+  cursor?: string,
+): Promise<RecommendationHistoryView> {
+  const pageSize = 8
+  return db.$transaction(
+    async (tx) => {
+      await readLearningInTransaction(tx, ownerId, formulaId)
+      const where = { ownerId, formulaId, status: 'COMPLETED' as const }
+      if (
+        cursor &&
+        (!hasValidResourceIdentity(ownerId, cursor) ||
+          !(await tx.recommendationTask.findFirst({
+            where: { ...where, id: cursor },
+            select: { id: true },
+          })))
+      )
+        throw new WorkspaceError(404, '未找到推荐记录。')
+
+      const rows = await tx.recommendationTask.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: pageSize + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      })
+      const page = rows.slice(0, pageSize)
+      const tasks = await Promise.all(page.map((row) => recommendationView(tx, ownerId, row)))
+      return { tasks, nextCursor: rows.length > pageSize ? page.at(-1)!.id : null }
+    },
+    { isolationLevel: 'RepeatableRead' },
+  )
+}
+
 export function saveRecommendation(
   db: PrismaClient,
   ownerId: string,
@@ -216,6 +272,8 @@ export function saveRecommendation(
         task.formulaId,
       ).recommendations[input.index]
       if (!candidate) throw new WorkspaceError(400, '未找到这个推荐候选。')
+      if (!isFormulaRecommendation(candidate))
+        throw new WorkspaceError(400, '练习和易错点不能作为公式加入公式库。')
       const creationKey = candidateKey(taskId, input.index)
       const creationHash = hashOf({ taskId, index: input.index, candidate })
       const existing = await tx.formula.findUnique({
@@ -229,14 +287,7 @@ export function saveRecommendation(
         return { id: existing.id, replayed: true }
       }
       await lockLearningFormula(tx, ownerId, task.formulaId)
-      const learning = await readLearningInTransaction(tx, ownerId, task.formulaId)
-      if (
-        learning.currentVersionId !== task.versionId ||
-        learning.revision !== task.learningRevision ||
-        learning.contentChanged
-      )
-        throw learningConflict()
-      // Compare current source text and every current live library version; no mathematical equivalence claim.
+      // Compare against current library source text, including the current version of the source formula.
       const duplicate = await tx.$queryRaw<{ id: string }[]>`
       SELECT f.id FROM formulas f CROSS JOIN LATERAL
         (SELECT latex FROM formula_versions WHERE "formulaId"=f.id ORDER BY number DESC LIMIT 1) v

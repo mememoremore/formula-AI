@@ -2,6 +2,8 @@ import type { PgBoss } from 'pg-boss'
 import type { PrismaClient } from '../generated/prisma/client'
 import type { ChatAdapter } from '../chat/adapter'
 import {
+  isFormulaRecommendation,
+  recommendationKey,
   recommendationSnapshotSchema,
   validateRecommendationOutput,
 } from '../../shared/schemas/formula-recommendations'
@@ -32,15 +34,21 @@ export async function processFormulaRecommendations(
     )
       throw new InferenceFailure('INVALID_INPUT', '推荐任务的源资料不一致，请重新提交。', false)
 
+    const promptSnapshot = {
+      ...snapshot,
+      recent: snapshot.recent?.map((key) => key.slice(0, 240)),
+    }
     const output = await withInferenceDeadline(async (signal) => {
       let text = ''
       let finishReason: string | undefined
       for await (const delta of adapter.stream(
         {
           responseKind: 'FORMULA_RECOMMENDATIONS',
-          promptVersion: 'formula-recommendations-v1',
+          promptVersion: snapshot.recent
+            ? 'formula-recommendations-v2'
+            : 'formula-recommendations-v1',
           formula: { id: snapshot.formulaId, versionId: snapshot.versionId, latex: snapshot.latex },
-          messages: [{ role: 'user', content: JSON.stringify(snapshot) }],
+          messages: [{ role: 'user', content: JSON.stringify(promptSnapshot) }],
         },
         signal,
       )) {
@@ -56,11 +64,14 @@ export async function processFormulaRecommendations(
         const result = validateRecommendationOutput(JSON.parse(text), snapshot.formulaId)
         if (
           result.recommendations.some(
-            (item) => exactFormulaText(item.latex) === exactFormulaText(snapshot.latex),
+            (item) =>
+              isFormulaRecommendation(item) &&
+              exactFormulaText(item.latex) === exactFormulaText(snapshot.latex),
           )
         )
           throw new Error('推荐不能重复源公式')
-        return result.recommendations
+        const recent = new Set(snapshot.recent)
+        return result.recommendations.filter((item) => !recent.has(recommendationKey(item)))
       } catch {
         throw new InferenceFailure(
           'INVALID_OUTPUT',

@@ -24,15 +24,18 @@ function add() {
       :disabled="disabled"
       @remove="model = model.filter((question) => question.id !== item.id)"
     />
-    <button
-      type="button"
-      class="button button-white add-question"
-      :disabled="model.length >= 20"
-      @click="add"
-    >
-      <AppIcon name="plus" :size="14" />
-      添加问题
-    </button>
+    <div class="question-actions">
+      <button
+        type="button"
+        class="button button-white add-question"
+        :disabled="model.length >= 20"
+        @click="add"
+      >
+        <AppIcon name="plus" :size="14" />
+        添加问题
+      </button>
+      <slot name="actions" />
+    </div>
   </fieldset>
 </template>
 <style scoped>
@@ -43,6 +46,13 @@ function add() {
   border-radius: 6px;
   font-size: 12px;
   color: var(--color-primary);
+}
+.question-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 fieldset {
   border: 0;

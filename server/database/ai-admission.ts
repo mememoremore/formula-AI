@@ -17,6 +17,8 @@ export async function assertAiAdmission(tx: Prisma.TransactionClient, ownerId: s
     ownerLearning,
     ownerRecommendation,
     ownerKnowledge,
+    repair,
+    ownerRepair,
   ] = await Promise.all([
     tx.chatTurn.count({ where: active }),
     tx.learningQuestionTask.count({ where: active }),
@@ -26,10 +28,12 @@ export async function assertAiAdmission(tx: Prisma.TransactionClient, ownerId: s
     tx.learningQuestionTask.count({ where: { ...active, ownerId } }),
     tx.recommendationTask.count({ where: { ...active, ownerId } }),
     tx.knowledgeBuild.count({ where: { ...active, ownerId } }),
+    tx.formulaRepairTask.count({ where: active }),
+    tx.formulaRepairTask.count({ where: { ...active, ownerId } }),
   ])
   if (
-    chat + learning + recommendation + knowledge >= 16 ||
-    ownerChat + ownerLearning + ownerRecommendation + ownerKnowledge >= 2
+    chat + learning + recommendation + knowledge + repair >= 16 ||
+    ownerChat + ownerLearning + ownerRecommendation + ownerKnowledge + ownerRepair >= 2
   )
     throw new WorkspaceError(429, 'AI任务较多，请等待已有任务完成后重试。')
 }

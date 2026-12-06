@@ -1,3 +1,7 @@
+import {
+  isFormulaRecommendation,
+  type RecommendationItem,
+} from '../../shared/schemas/formula-recommendations'
 import { exactFormulaText } from '../../shared/schemas/formula-relations'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mockChatText } from '../services/mock-chat'
@@ -44,6 +48,48 @@ export const mockChatAdapter: ChatAdapter = {
         text: JSON.stringify({ candidates: [...attributes, ...relations] }),
         finishReason: 'stop',
       }
+      return
+    }
+    if (
+      input.responseKind === 'FORMULA_RECOMMENDATIONS' &&
+      input.promptVersion === 'formula-recommendations-v2' &&
+      input.formula?.id
+    ) {
+      const sourceIds = [input.formula.id]
+      const candidates: RecommendationItem[] = [
+        {
+          kind: 'STRUCTURAL',
+          sourceIds,
+          title: '模拟结构示例',
+          latex: 'a+b=b+a',
+          reason: '演示交换运算顺序的写法。',
+          conditions: '适用于满足交换律的加法。',
+          steps: [{ latex: 'a+b=b+a', explanation: '加法结果保持不变。' }],
+        },
+        {
+          kind: 'PRACTICE',
+          sourceIds,
+          title: '代入前检查条件',
+          prompt: '代入数值前，需要先确认什么？',
+          answer: '确认取值满足定义域和公式的适用条件。',
+          explanation: '例如分式中分母为零的取值必须排除。',
+        },
+        {
+          kind: 'EXPLORATION',
+          sourceIds: [],
+          title: '等差数列求和',
+          latex: 'S_n=n(a_1+a_n)/2',
+          reason: '用首项和末项的平均数求等差数列的总和。',
+          conditions: '数列的每一项与前一项的差固定。',
+          steps: [{ latex: '2S_n=n(a_1+a_n)', explanation: '正序和倒序相加，每一对的和相同。' }],
+        },
+      ]
+      const source = exactFormulaText(input.formula.latex)
+      const recommendations = candidates.filter(
+        (item) => !isFormulaRecommendation(item) || item.latex !== source,
+      )
+      signal.throwIfAborted()
+      yield { text: JSON.stringify({ recommendations }), finishReason: 'stop' }
       return
     }
     const text =

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  Background,
   MarkerType,
   VueFlow,
   type Connection,
@@ -29,9 +28,11 @@ const emit = defineEmits<{
   relation: [id: string]
   connect: [source: string, target: string]
   move: [positions: { node: string; position: GraphPosition }[]]
+  reset: []
 }>()
 const instance = shallowRef<VueFlowInstance<FlowNode, Edge>>()
 const expanded = ref(false)
+const zoomPercent = ref(100)
 const flowNodes = shallowRef<FlowNode[]>([])
 const layout = computed(() => knowledgeLayout(props.graph.nodes, props.graph.relations))
 const marker = { type: MarkerType.ArrowClosed, color: '#aa97de' }
@@ -110,6 +111,10 @@ function pickEdge({ edge }: EdgeMouseEvent) {
 async function toggleExpand() {
   expanded.value = !expanded.value
   await nextTick()
+  // 等待 ResizeObserver 更新画布尺寸，再按新尺寸居中。
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  )
   fit()
 }
 
@@ -142,10 +147,10 @@ defineExpose({ fit, toggleExpand })
         @node-click="pickNode"
         @edge-click="pickEdge"
         @node-drag-stop="moved"
+        @viewport-change="zoomPercent = Math.round($event.zoom * 100)"
       >
         <template #node-knowledge="node"><KnowledgeGraphFlowNode v-bind="node" /></template>
         <template #edge-knowledge="edge"><KnowledgeGraphFlowEdge v-bind="edge" /></template>
-        <Background variant="dots" :gap="15" color="#e9e0f5" />
       </VueFlow>
     </div>
     <p v-else class="graph-empty">
@@ -153,9 +158,11 @@ defineExpose({ fit, toggleExpand })
     </p>
     <div v-if="graph.nodes.length" class="graph-zoom" role="group" aria-label="画布缩放">
       <button type="button" aria-label="缩小" @click="instance?.zoomOut()">−</button>
-      <button type="button" aria-label="适应画布" @click="fit">
-        <AppIcon name="expand" :size="15" />
+      <button type="button" aria-label="适应画布" @click="fit">适应画布</button>
+      <button type="button" :disabled="busy" aria-label="重新布局" @click="emit('reset')">
+        重新布局
       </button>
+      <span class="zoom-percent" aria-live="polite">{{ zoomPercent }}%</span>
       <button type="button" aria-label="放大" @click="instance?.zoomIn()">＋</button>
       <button v-if="expanded" type="button" aria-label="退出大图" @click="toggleExpand">
         <AppIcon name="collapse" :size="16" />
@@ -222,5 +229,44 @@ defineExpose({ fit, toggleExpand })
 }
 .expanded .graph-zoom {
   bottom: max(7px, var(--safe-area-bottom));
+}
+.graph-viewport {
+  padding-bottom: 0;
+  background: white;
+  border: 0;
+}
+.graph-empty {
+  background: white;
+  border: 0;
+}
+.graph-zoom {
+  position: static;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px auto 10px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.graph-zoom button {
+  background: #f0eafd;
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: #8764ca;
+  font-size: 12px;
+  min-width: 32px;
+  min-height: 42px;
+}
+.zoom-percent {
+  flex: none;
+  inline-size: 6ch;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #aa96c5;
 }
 </style>

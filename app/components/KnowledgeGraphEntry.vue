@@ -57,7 +57,7 @@ const curve = 'M9 59C19 58 25 54 34 50C48 43 51 36 68 30C83 25 95 29 108 22C116 
   gap: 9px;
   margin-top: 11px;
   padding: 10px 13px 10px 15px;
-  border: 1px solid #e3daf5;
+  border: 1px solid var(--color-feature-card-border);
   border-radius: 16px;
   color: var(--color-text);
   background: var(--gradient-feature-card);

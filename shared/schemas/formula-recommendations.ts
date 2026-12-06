@@ -21,10 +21,10 @@ export const recommendationInputSchema = z.strictObject({
   expectedVersionId: id,
   expectedLearningRevision: z.number().int().min(0),
 })
-export const recommendationItemSchema = z
+const formulaRecommendationSchema = z
   .strictObject({
-    kind: z.enum(['DERIVATION', 'STRUCTURAL', 'SEMANTIC', 'SIMPLIFICATION']),
-    sourceIds: z.array(id).length(1),
+    kind: z.enum(['DERIVATION', 'STRUCTURAL', 'SEMANTIC', 'SIMPLIFICATION', 'EXPLORATION']),
+    sourceIds: z.array(id).max(1),
     title: z.string().trim().min(1).max(100),
     latex,
     reason: z.string().trim().min(1).max(240),
@@ -35,18 +35,46 @@ export const recommendationItemSchema = z
       .max(6),
   })
   .superRefine((item, context) => {
+    if (item.sourceIds.length !== (item.kind === 'EXPLORATION' ? 0 : 1))
+      context.addIssue({ code: 'custom', message: '推荐来源无效。' })
     const message = manualFormulaFeedback(item.title, item.latex)
     if (message) context.addIssue({ code: 'custom', message })
     if (item.kind === 'DERIVATION' && item.steps.length < 2)
       context.addIssue({ code: 'custom', message: '推导推荐至少需要两步。' })
   })
+const learningRecommendationSchema = z.strictObject({
+  kind: z.enum(['PRACTICE', 'PITFALL']),
+  sourceIds: z.array(id).length(1),
+  title: z.string().trim().min(1).max(100),
+  prompt: z.string().trim().min(1).max(600),
+  answer: z.string().trim().min(1).max(600),
+  explanation: z.string().trim().min(1).max(1000),
+})
+
+export const recommendationItemSchema = z.union([
+  formulaRecommendationSchema,
+  learningRecommendationSchema,
+])
+
+export function isFormulaRecommendation(
+  item: RecommendationItem | undefined,
+): item is z.output<typeof formulaRecommendationSchema> {
+  return !!item && 'latex' in item
+}
+
+export function recommendationKey(item: RecommendationItem): string {
+  return isFormulaRecommendation(item)
+    ? 'formula:' + exactFormulaText(item.latex)
+    : 'learning:' + exactFormulaText(item.prompt)
+}
+
 export const recommendationOutputSchema = z.strictObject({
   recommendations: z
     .array(recommendationItemSchema)
     .max(3)
     .refine(
-      (items) => new Set(items.map((item) => exactFormulaText(item.latex))).size === items.length,
-      '推荐公式不能重复。',
+      (items) => new Set(items.map(recommendationKey)).size === items.length,
+      '同一轮推荐不能重复。',
     ),
 })
 export const recommendationSnapshotSchema = z.strictObject({
@@ -58,6 +86,7 @@ export const recommendationSnapshotSchema = z.strictObject({
   notes: z.string().max(6000),
   conditions: z.string().max(2000),
   masteryNotes: z.string().max(2000),
+  recent: z.array(z.string().max(2010)).max(6).optional(),
 })
 export const saveRecommendationInputSchema = z.strictObject({
   index: z.number().int().min(0).max(2),
@@ -67,7 +96,11 @@ export type RecommendationSnapshot = z.output<typeof recommendationSnapshotSchem
 
 export function validateRecommendationOutput(raw: unknown, formulaId: string) {
   const output = recommendationOutputSchema.parse(raw)
-  if (output.recommendations.some((item) => item.sourceIds[0] !== formulaId.toLowerCase()))
+  if (
+    output.recommendations.some(
+      (item) => item.kind !== 'EXPLORATION' && item.sourceIds[0] !== formulaId.toLowerCase(),
+    )
+  )
     throw new Error('推荐来源必须是任务源公式。')
   return output
 }
@@ -88,6 +121,11 @@ export interface RecommendationTaskView {
   source: { id: string; title: string; latex: string }
   items: RecommendationItem[]
   savedFormulaIds: (string | null)[]
+}
+
+export interface RecommendationHistoryView {
+  tasks: RecommendationTaskView[]
+  nextCursor: string | null
 }
 
 export type RecommendationInput = z.output<typeof recommendationInputSchema>

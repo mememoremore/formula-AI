@@ -59,7 +59,7 @@ export function readReview(
         formulaId: filters.formulaId,
         reviewEnabled: true,
         nextReviewAt: filters.scope === 'due' ? { lte: now } : { not: null },
-        formula: { ownerId, deletedAt: null },
+        formula: { ownerId, deletedAt: null, canonicalId: null },
       }
       // The cursor carries the original schedule boundary: rating or pausing its card must not skip later cards.
       if (

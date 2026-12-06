@@ -10,7 +10,7 @@ function resizeSource() {
 
   if (!field) return
   field.style.height = 'auto'
-  field.style.height = Math.min(360, Math.max(168, field.scrollHeight)) + 'px'
+  field.style.height = Math.min(360, field.scrollHeight) + 'px'
 }
 
 onMounted(resizeSource)
@@ -119,8 +119,8 @@ function discard() {
 }
 </script>
 <template>
-  <form class="manual-layout" @submit.prevent="save">
-    <section class="card manual-fields" aria-label="手动公式内容">
+  <form class="card manual-layout" @submit.prevent="save">
+    <section class="manual-fields" aria-label="手动公式内容">
       <label class="field-label" for="manual-title">公式名称</label>
       <input
         id="manual-title"
@@ -138,6 +138,7 @@ function discard() {
         ref="sourceField"
         v-model="latex"
         class="input manual-source"
+        rows="3"
         maxlength="5000"
         spellcheck="false"
         placeholder="例如：\frac{a}{b}"
@@ -154,11 +155,16 @@ function discard() {
         <p>{{ syntax }}</p>
       </details>
     </section>
-    <section class="card manual-preview" aria-label="LaTeX 实时预览">
-      <h2>实时预览</h2>
-      <MathFormula v-if="latex.trim() && !syntax" :latex="latex" tabindex="0" />
-      <p v-else-if="syntax" class="info-note">修正输入后，预览会自动更新。</p>
-      <p v-else class="info-note">输入 LaTeX 后在这里预览公式。</p>
+    <section class="manual-preview" aria-labelledby="manual-preview-title">
+      <h2 id="manual-preview-title">
+        <AppIcon name="eye" :size="15" />
+        实时预览
+      </h2>
+      <div class="manual-preview-content">
+        <MathFormula v-if="latex.trim() && !syntax" :latex="latex" tabindex="0" />
+        <p v-else-if="syntax" class="info-note">修正输入后，预览会自动更新。</p>
+        <p v-else class="info-note">输入 LaTeX 后显示公式</p>
+      </div>
     </section>
     <div class="manual-submit">
       <p v-if="receipt" class="info-note" role="status">
@@ -172,7 +178,7 @@ function discard() {
         type="submit"
         :disabled="!ready || busy || !!validation"
       >
-        {{ busy ? '正在保存…' : receipt ? '确认上次保存' : '保存到账号公式库' }}
+        {{ busy ? '正在保存…' : receipt ? '确认上次保存' : '保存到公式库' }}
       </button>
       <div v-if="receipt || recoveryError" class="manual-recovery">
         <NuxtLink class="text-button" to="/library?space=account">到公式库核对</NuxtLink>
@@ -209,34 +215,71 @@ function discard() {
   display: grid;
   gap: 16px;
   min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
 }
 .manual-fields,
 .manual-preview {
-  padding: 20px;
   min-width: 0;
 }
 .field-label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .manual-fields .input {
-  width: 100%;
-  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.manual-fields input {
+  min-height: var(--control-hit-area);
+  margin-bottom: 14px;
+  font-size: 16px;
 }
 .manual-source {
-  min-height: 168px;
+  display: block;
+  min-height: 84px;
   resize: vertical;
   font-family: var(--font-mono, monospace);
-  line-height: 1.7;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.manual-fields .error-text,
+.manual-fields .info-note {
+  margin-top: 8px;
+}
+.manual-preview {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--gradient-feature-card);
 }
 .manual-preview h2 {
-  font-size: 16px;
-  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary);
+  font-size: 13px;
+}
+.manual-preview-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: 66px;
+  min-width: 0;
+  text-align: center;
 }
 .manual-submit {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+.manual-submit .button {
+  min-height: var(--control-hit-area);
+  padding-block: 10px;
+  border-radius: 11px;
 }
 .manual-recovery {
   display: flex;
@@ -263,10 +306,6 @@ function discard() {
 }
 @media (min-width: 768px) {
   .manual-layout {
-    gap: 20px;
-  }
-  .manual-fields,
-  .manual-preview {
     padding: 24px;
   }
 }

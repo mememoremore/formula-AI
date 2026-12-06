@@ -223,17 +223,12 @@ async function verifyRegistration() {
 </script>
 <template>
   <div class="login-page">
-    <PageHeader :title="isRegister ? '创建账号' : '账号登录'" />
-    <header class="login-intro">
-      <span class="soft-icon"><AppIcon name="shield" :size="26" /></span>
-      <h1>让思考，有自己的归处</h1>
-      <p>公式、收藏与对话，在你的账号中有序保存。</p>
-    </header>
+    <AppBrand :avatar="false" />
     <section v-if="sessionStatus === 'pending' && !busy" class="card status-panel" role="status">
       正在确认账号…
     </section>
     <section v-else-if="account?.user && !sessionError" class="card login-card">
-      <h2>欢迎回来，{{ account.user.name }}</h2>
+      <h1>欢迎回来，{{ account.user.name }}</h1>
       <p class="info-note">你已登录，可以继续刚才的操作。</p>
       <NuxtLink
         :to="accountRedirect(route.query.redirect)"
@@ -242,167 +237,251 @@ async function verifyRegistration() {
         继续刚才的操作
       </NuxtLink>
     </section>
-    <section v-else class="card login-card">
-      <h2>{{ isRegister ? '创建公式空间' : '欢迎回来' }}</h2>
-      <p class="info-note">
-        {{ isRegister ? '创建账号，开始积累你的数学灵感。' : '登录后继续你的公式与学习记录。' }}
-      </p>
-      <div v-if="sessionError || acknowledged" class="status-panel section" role="alert">
-        <p>{{ feedback || '账号服务暂时不可用，请重新读取账号状态。' }}</p>
-        <button class="text-button" :disabled="busy" @click="retrySession">
-          {{ busy ? '正在确认…' : '重新确认账号' }}
-        </button>
-      </div>
-      <form
-        v-if="!registrationPending"
-        class="stack login-fields"
-        :aria-busy="busy"
-        aria-describedby="login-feedback"
-        @submit.prevent="submit"
-        @compositionstart="composing = true"
-        @compositionend="composing = false"
-      >
-        <label v-if="isRegister">
-          <span class="field-label">昵称</span>
-          <input
-            v-model="name"
-            class="input"
-            required
-            minlength="1"
-            maxlength="100"
-            autocomplete="nickname"
-            placeholder="希望我们如何称呼你"
-            :disabled="busy || acknowledged"
-          />
-        </label>
-        <label>
-          <span class="field-label">邮箱</span>
-          <input
-            v-model="email"
-            class="input"
-            type="email"
-            required
-            maxlength="320"
-            autocomplete="username"
-            inputmode="email"
-            autocapitalize="none"
-            placeholder="请输入邮箱"
-            :disabled="busy || acknowledged"
-          />
-        </label>
-        <label>
-          <span class="field-label">密码</span>
-          <div class="password-field">
+    <template v-else>
+      <header class="login-intro">
+        <div class="login-intro-copy">
+          <h1 id="login-title">{{ isRegister ? '创建账号' : '账号登录' }}</h1>
+          <p class="info-note">
+            {{ isRegister ? '使用邮箱创建你的墨析账号。' : '继续查看你的公式和学习记录。' }}
+          </p>
+        </div>
+        <div class="login-art" aria-hidden="true">
+          <MathFormula latex="\int_0^\pi \sin x\,\mathrm{d}x" :display="false" />
+          <svg class="login-integral-plot" viewBox="0 0 152 71" focusable="false">
+            <defs>
+              <linearGradient id="login-integral-fill" x2="0" y2="1">
+                <stop stop-color="currentColor" stop-opacity=".32" />
+                <stop offset="1" stop-color="currentColor" stop-opacity=".08" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M24 55 C41.5 37.7 59 22 76.5 22 S111.5 37.7 129 55 Z"
+              fill="url(#login-integral-fill)"
+            />
+            <path class="login-integral-axes" d="M10 55 H144 M24 12 V63" />
+            <path
+              class="login-integral-line"
+              d="M24 55 C41.5 37.7 59 22 76.5 22 S111.5 37.7 129 55"
+            />
+            <circle cx="24" cy="55" r="2" fill="currentColor" />
+            <circle cx="129" cy="55" r="2" fill="currentColor" />
+          </svg>
+        </div>
+      </header>
+      <section class="card login-card" aria-labelledby="login-title">
+        <div v-if="sessionError || acknowledged" class="status-panel section" role="alert">
+          <p>{{ feedback || '账号服务暂时不可用，请重新读取账号状态。' }}</p>
+          <button class="text-button" :disabled="busy" @click="retrySession">
+            {{ busy ? '正在确认…' : '重新确认账号' }}
+          </button>
+        </div>
+        <form
+          v-if="!registrationPending"
+          class="stack login-fields"
+          :aria-busy="busy"
+          aria-describedby="login-feedback"
+          @submit.prevent="submit"
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
+        >
+          <label v-if="isRegister">
+            <span class="field-label">昵称</span>
             <input
-              v-model="password"
+              v-model="name"
               class="input"
-              :type="showPassword ? 'text' : 'password'"
               required
-              :minlength="isRegister ? 10 : undefined"
-              maxlength="128"
-              :autocomplete="isRegister ? 'new-password' : 'current-password'"
-              :placeholder="isRegister ? '至少 10 个字符' : '请输入密码'"
+              minlength="1"
+              maxlength="100"
+              autocomplete="nickname"
+              placeholder="希望我们如何称呼你"
               :disabled="busy || acknowledged"
             />
-            <button
-              type="button"
-              class="icon-button"
-              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-              :aria-pressed="showPassword"
+          </label>
+          <label>
+            <span class="field-label">邮箱</span>
+            <input
+              v-model="email"
+              class="input"
+              type="email"
+              required
+              maxlength="320"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="none"
+              placeholder="请输入邮箱"
               :disabled="busy || acknowledged"
-              @click="showPassword = !showPassword"
-            >
-              <AppIcon :name="showPassword ? 'eye' : 'eyeOff'" :size="18" />
-            </button>
-          </div>
-        </label>
-        <p
-          id="login-feedback"
-          class="form-feedback"
-          :role="feedback && !sessionError && !acknowledged ? 'alert' : undefined"
-        >
-          {{ !sessionError && !acknowledged ? feedback : '' }}
-        </p>
-        <button
-          class="button button-primary"
-          type="submit"
-          :disabled="busy || !!sessionError || sessionStatus !== 'success' || acknowledged"
-        >
-          {{ busy ? '正在确认…' : isRegister ? '创建账号' : '登录' }}
-        </button>
-      </form>
-      <form v-else class="stack login-fields" @submit.prevent="verifyRegistration">
-        <p class="info-note">请查收 {{ email }} 的验证码，有效期为 5 分钟。</p>
-        <label>
-          <span class="field-label">邮箱验证码</span>
-          <input
-            v-model.trim="otp"
-            class="input"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="6"
-            required
-            placeholder="请输入 6 位验证码"
-            :disabled="busy"
-          />
-        </label>
-        <p v-if="feedback" class="form-feedback" role="status">{{ feedback }}</p>
-        <button class="button button-primary" type="submit" :disabled="busy">
-          {{ busy ? '正在确认…' : '验证并登录' }}
-        </button>
-        <button
-          class="text-button"
-          type="button"
-          :disabled="busy || resendWait > 0"
-          @click="resendCode"
-        >
-          {{ resendWait > 0 ? resendWait + ' 秒后可重发' : '重新发送验证码' }}
-        </button>
-        <button class="text-button" type="button" :disabled="busy" @click="returnToLogin">
-          返回登录
-        </button>
-      </form>
-      <button
-        type="button"
-        class="switch-mode text-button"
-        :disabled="busy || acknowledged || registrationPending"
-        @click="changeMode"
-      >
-        {{ isRegister ? '已有账号？去登录' : '还没有账号？创建一个' }}
-      </button>
-    </section>
+            />
+          </label>
+          <label>
+            <span class="field-label">密码</span>
+            <div class="password-field">
+              <input
+                v-model="password"
+                class="input"
+                :type="showPassword ? 'text' : 'password'"
+                required
+                :minlength="isRegister ? 10 : undefined"
+                maxlength="128"
+                :autocomplete="isRegister ? 'new-password' : 'current-password'"
+                :placeholder="isRegister ? '至少 10 个字符' : '请输入密码'"
+                :disabled="busy || acknowledged"
+              />
+              <button
+                type="button"
+                class="icon-button"
+                :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+                :aria-pressed="showPassword"
+                :disabled="busy || acknowledged"
+                @click="showPassword = !showPassword"
+              >
+                <AppIcon :name="showPassword ? 'eye' : 'eyeOff'" :size="18" />
+              </button>
+            </div>
+          </label>
+          <p
+            id="login-feedback"
+            class="form-feedback"
+            :role="feedback && !sessionError && !acknowledged ? 'alert' : undefined"
+          >
+            {{ !sessionError && !acknowledged ? feedback : '' }}
+          </p>
+          <button
+            class="button button-primary"
+            type="submit"
+            :disabled="busy || !!sessionError || sessionStatus !== 'success' || acknowledged"
+          >
+            {{ busy ? '正在确认…' : isRegister ? '创建账号' : '登录' }}
+          </button>
+        </form>
+        <form v-else class="stack login-fields" @submit.prevent="verifyRegistration">
+          <p class="info-note">请查收 {{ email }} 的验证码，有效期为 5 分钟。</p>
+          <label>
+            <span class="field-label">邮箱验证码</span>
+            <input
+              v-model.trim="otp"
+              class="input"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              required
+              placeholder="请输入 6 位验证码"
+              :disabled="busy"
+            />
+          </label>
+          <p v-if="feedback" class="form-feedback" role="status">{{ feedback }}</p>
+          <button class="button button-primary" type="submit" :disabled="busy">
+            {{ busy ? '正在确认…' : '验证并登录' }}
+          </button>
+          <button
+            class="text-button"
+            type="button"
+            :disabled="busy || resendWait > 0"
+            @click="resendCode"
+          >
+            {{ resendWait > 0 ? resendWait + ' 秒后可重发' : '重新发送验证码' }}
+          </button>
+          <button class="text-button" type="button" :disabled="busy" @click="returnToLogin">
+            返回登录
+          </button>
+        </form>
+        <div class="switch-mode">
+          <button
+            type="button"
+            class="text-button"
+            :disabled="busy || acknowledged || registrationPending"
+            @click="changeMode"
+          >
+            {{ isRegister ? '已有账号？去登录' : '还没有账号？创建一个' }}
+          </button>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 <style scoped>
-.login-page :deep(.page-header) {
-  margin-bottom: 12px;
+:global(.app-shell:has(.login-page)) {
+  background:
+    radial-gradient(ellipse at 100% 24%, #ede4ff, transparent 60%),
+    linear-gradient(162deg, var(--color-background) 35%, #f2eaf9);
+}
+.login-page {
+  max-width: 400px;
+  margin-inline: auto;
+}
+.login-page :deep(.app-brand) {
+  margin-bottom: 0;
 }
 .login-intro {
-  padding: 4px 0 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(96px, 39%, 146px);
+  align-items: center;
+  gap: 10px;
+  min-height: 152px;
+  padding: 16px 0 20px;
+}
+.login-intro-copy {
+  padding-top: 21px;
 }
 .login-intro h1 {
-  font-size: clamp(22px, 5vw, 28px);
-  line-height: 1.4;
-  margin: 16px 0 10px;
+  font-size: clamp(24px, 7.5vw, 29px);
+  line-height: 1.3;
 }
-.login-intro p {
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--color-text-secondary);
+.login-intro .info-note {
+  margin-top: 8px;
+}
+.login-art {
+  min-width: 0;
+  color: #8460ce;
+}
+.login-art :deep(.math-formula) {
+  padding: 0 4px 0 0;
+  overflow: visible;
+  text-align: right;
+  font-size: clamp(17px, 5vw, 24px);
+}
+.login-integral-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 4px;
+  background: radial-gradient(circle, #a98ae952 1px, transparent 1.5px) 4px 2px / 10px 10px;
+  mask-image: linear-gradient(100deg, transparent, #000 12%, #000 93%, transparent);
+}
+.login-integral-axes,
+.login-integral-line {
+  fill: none;
+  stroke: currentColor;
+}
+.login-integral-axes {
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+.login-integral-line {
+  stroke-width: 1.4;
 }
 .login-card {
-  padding: 24px;
   min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
 }
-.login-card h2 {
-  font-size: 20px;
+.login-card h1 {
+  font-size: 21px;
   overflow-wrap: anywhere;
 }
 .login-card > .info-note {
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .login-fields {
-  margin-top: 24px;
+  margin-top: 0;
+}
+.login-card > .status-panel {
+  margin: 0 0 16px;
+}
+.login-card .button {
+  min-height: var(--control-hit-area);
+  padding-block: 10px;
+  border-radius: 11px;
 }
 .password-field {
   position: relative;
@@ -416,12 +495,16 @@ async function verifyRegistration() {
 }
 .password-field .icon-button {
   position: absolute;
-  right: 4px;
-  top: 2px;
+  right: 2px;
+  top: 50%;
+  color: var(--color-muted);
+  transform: translateY(-50%);
 }
 .switch-mode {
-  display: flex;
-  margin: 12px auto 0;
+  margin-top: 12px;
+  padding-top: 3px;
+  border-top: 1px solid var(--color-border);
+  text-align: center;
 }
 .form-feedback {
   color: var(--color-danger);
@@ -433,9 +516,18 @@ async function verifyRegistration() {
   display: none;
 }
 .input {
+  min-height: var(--control-hit-area);
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fbf9fe;
   font-size: 16px;
 }
 .status-panel {
   text-align: left;
+}
+@media (min-width: 768px) {
+  .login-card {
+    padding: 24px;
+  }
 }
 </style>

@@ -44,7 +44,6 @@ async function favorite() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 2px 0 0;
   gap: 15px;
 }
 .organization-category {

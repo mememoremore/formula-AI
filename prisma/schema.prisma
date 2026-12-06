@@ -73,6 +73,10 @@ enum UsageKind {
 }
 
 model User {
+  grade                   String @default("") @db.VarChar(80)
+  learningPurpose         String @default("") @db.VarChar(2000)
+  learningProfileRevision Int    @default(0)
+  hiddenTaskRecords HiddenTaskRecord[]
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email         String   @unique @db.VarChar(320)
   displayName   String   @db.VarChar(100)
@@ -290,6 +294,8 @@ model Category {
 }
 
 model Formula {
+  duplicateIgnoredVersionId String? @db.Uuid
+  canonicalId                String? @db.Uuid
   creationKey       String?   @db.VarChar(100)
   creationHash      String?   @db.Char(64)
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -307,6 +313,7 @@ model Formula {
   versions            FormulaVersion[]
   favorites           Favorite[]
   recycleEntry        FormulaRecycleEntry?
+  hiddenLearningNote  HiddenLearningNote?
   learning            FormulaLearning?
   learningTasks       LearningQuestionTask[]
   reviews             FormulaReviewEvent[]
@@ -381,6 +388,8 @@ enum ChatResponseKind {
 }
 
 model Conversation {
+  explanationDomain   String? @db.VarChar(60)
+  explanationReuseKey String? @db.Char(64)
   purpose          ConversationPurpose @default(CHAT)
   revision         BigInt              @default(0)
   id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -689,6 +698,26 @@ model FormulaRecycleEntry {
   @@map("formula_recycle_entries")
 }
 
+model HiddenLearningNote {
+  formulaId String @id @db.Uuid
+  ownerId   String @db.Uuid
+  formula   Formula @relation(fields: [formulaId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict, map: "hidden_learning_notes_formula_fkey")
+
+  @@unique([formulaId, ownerId], map: "hidden_learning_notes_formula_owner_key")
+  @@map("hidden_learning_notes")
+}
+
+model HiddenTaskRecord {
+  ownerId String   @db.Uuid
+  taskId  String   @db.Uuid
+  kind    String   @db.VarChar(20)
+  hiddenAt DateTime @default(now()) @db.Timestamptz(3)
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, taskId, kind])
+  @@map("hidden_task_records")
+}
+
 model FormulaLearning {
   formulaId      String         @id @db.Uuid
   ownerId        String         @db.Uuid
@@ -710,6 +739,46 @@ model FormulaLearning {
   @@unique([formulaId, ownerId])
   @@index([ownerId, reviewEnabled, nextReviewAt, formulaId])
   @@map("formula_learning")
+}
+
+model ExplanationRequest {
+  ownerId     String @db.Uuid
+  requestKey  String @db.Uuid
+  requestHash String @db.Char(64)
+  turnId      String @db.Uuid
+
+  @@id([ownerId, requestKey])
+  @@map("explanation_requests")
+}
+
+model FormulaRepairTask {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId            String            @db.Uuid
+  formulaId          String            @db.Uuid
+  versionId          String            @db.Uuid
+  fileId             String            @db.Uuid
+  requestKey         String            @db.Uuid
+  requestHash        String            @db.Char(64)
+  domain             String            @db.VarChar(60)
+  originalLatex      String            @db.Text
+  result             Json?
+  expiresAt          DateTime?         @db.Timestamptz(3)
+  confirmedVersionId String?           @db.Uuid
+  status             RecognitionStatus @default(QUEUED)
+  attemptCount       Int               @default(0)
+  maxAttempts        Int               @default(3)
+  queueJobId         String?           @unique @db.Uuid
+  errorMessage       String?           @db.VarChar(1000)
+  isMock             Boolean           @default(true)
+  modelVersion       String?           @db.VarChar(100)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  startedAt          DateTime?         @db.Timestamptz(3)
+  finishedAt         DateTime?         @db.Timestamptz(3)
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, formulaId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, id])
+  @@map("formula_repair_tasks")
 }
 
 model FormulaReviewEvent {

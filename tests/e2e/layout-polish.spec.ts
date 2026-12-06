@@ -106,7 +106,16 @@ test('逐页排版：320、390、430、1440px 与缺关联状态', async ({ page
     await noOverflow()
     await page.screenshot({ path: test.info().outputPath('upload-' + width + '.png') })
     await visit(page, '/formulas/new')
-    await expectCompactHeading('.page-header', '让公式，从输入开始')
+    const manualHeader = page.getByRole('heading', { name: '手动创建公式', exact: true })
+    const manualCard = page.locator('form.manual-layout')
+    await expect(manualHeader).toBeVisible()
+    const headerBox = (await page.locator('.page-header').boundingBox())!
+    const manualCardBox = (await manualCard.boundingBox())!
+    expect(manualCardBox.y - (headerBox.y + headerBox.height)).toBeLessThanOrEqual(20)
+    await expect(manualCard.getByRole('heading', { name: '实时预览' })).toBeVisible()
+    await expect(
+      manualCard.getByRole('button', { name: '保存到公式库', exact: true }),
+    ).toBeVisible()
     if (width === 390) await page.screenshot({ path: test.info().outputPath('manual-390.png') })
     const source = page.getByLabel('LaTeX', { exact: true })
     await expect(source).toBeEnabled()

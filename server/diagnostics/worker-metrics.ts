@@ -16,6 +16,7 @@ export function applyQueueSnapshot(
     'learning',
     'document',
     'recommendation',
+    'repair',
   ] as const) {
     m.queued.set({ kind }, snapshot[kind]?.queued ?? 0)
     m.running.set({ kind }, snapshot[kind]?.processing ?? 0)
@@ -38,14 +39,16 @@ export async function startWorkerMetrics(db: PrismaClient) {
     busy = true
     try {
       const where = { status: { in: ['QUEUED', 'PROCESSING'] as ('QUEUED' | 'PROCESSING')[] } }
-      const [recognition, chat, exported, learning, document, recommendation] = await Promise.all([
-        db.recognitionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
-        db.chatTurn.groupBy({ by: ['status'], where, _count: { _all: true } }),
-        db.exportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
-        db.learningQuestionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
-        db.documentExportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
-        db.recommendationTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
-      ])
+      const [recognition, chat, exported, learning, document, recommendation, repair] =
+        await Promise.all([
+          db.recognitionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.chatTurn.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.exportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.learningQuestionTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.documentExportTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.recommendationTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+          db.formulaRepairTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+        ])
       if (stopped) return
       const counts = (rows: { status: string; _count: { _all: number } }[]) => ({
         queued: rows.find((r) => r.status === 'QUEUED')?._count._all ?? 0,
@@ -58,6 +61,7 @@ export async function startWorkerMetrics(db: PrismaClient) {
         learning: counts(learning),
         document: counts(document),
         recommendation: counts(recommendation),
+        repair: counts(repair),
       })
     } catch {
       m.snapshotOk.set(0)

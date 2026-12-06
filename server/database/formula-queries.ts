@@ -2,6 +2,7 @@ import type { PrismaClient } from '../generated/prisma/client'
 import { imageMetadata } from './file-metadata'
 import { WorkspaceError } from '../services/workspace-error'
 import { hasValidResourceIdentity } from './private-resources'
+import { resolveFormulaIdentity } from './formula-identity'
 import type { SavedFormula, FormulaHistoryPage } from '../../shared/types/workspace'
 
 export async function readSavedFormula(
@@ -10,6 +11,7 @@ export async function readSavedFormula(
   id: string,
 ): Promise<SavedFormula> {
   if (!hasValidResourceIdentity(ownerId, id)) throw new WorkspaceError(404, '未找到这条公式。')
+  id = await resolveFormulaIdentity(db, ownerId, id)
   const formula = await db.formula.findFirst({
     where: { id, ownerId, deletedAt: null },
     include: {
@@ -56,7 +58,7 @@ export async function readFormulaHistory(
   )
     throw new WorkspaceError(404, '未找到历史分页位置，请重新加载。')
   const page = await db.formula.findMany({
-    where: { ownerId, deletedAt: null },
+    where: { ownerId, deletedAt: null, canonicalId: null },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 21,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

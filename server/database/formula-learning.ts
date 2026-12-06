@@ -8,6 +8,7 @@ import { formulaExplanationSchema } from '../../shared/schemas/explanation'
 import { parseInput } from '../services/parse-input'
 import { WorkspaceError } from '../services/workspace-error'
 import { hasValidResourceIdentity } from './private-resources'
+import { resolveFormulaIdentity } from './formula-identity'
 import { databaseNow } from './formula-management/transaction'
 
 export type LearningTransaction = Prisma.TransactionClient
@@ -53,6 +54,7 @@ export async function readLearningInTransaction(
   id: string,
 ): Promise<FormulaLearningView> {
   if (!hasValidResourceIdentity(ownerId, id)) throw new WorkspaceError(404, '未找到这个公式。')
+  id = await resolveFormulaIdentity(tx, ownerId, id)
   const formula = await tx.formula.findFirst({
     where: { id, ownerId, deletedAt: null },
     select: { versions: { orderBy: { number: 'desc' }, take: 1, select: { id: true } } },
@@ -103,6 +105,7 @@ export function saveLearning(
 ): Promise<FormulaLearningView> {
   const input = parseInput(learningInputSchema, raw, '请检查学习资料的字段和长度。')
   return db.$transaction(async (tx) => {
+    id = await resolveFormulaIdentity(tx, ownerId, id)
     await lockLearningFormula(tx, ownerId, id)
     const current = await readLearningInTransaction(tx, ownerId, id)
     if (
@@ -136,6 +139,7 @@ export function saveLearning(
       create: { formulaId: id, ownerId, ...data },
       update: data,
     })
+    await tx.hiddenLearningNote.deleteMany({ where: { formulaId: id, ownerId } })
     return learningView(id, current.currentVersionId, row, current.conditionsSuggestion)
   })
 }

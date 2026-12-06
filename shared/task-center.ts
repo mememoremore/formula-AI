@@ -8,6 +8,7 @@ export const taskCenterKinds = [
   'export',
   'learning',
   'recommendation',
+  'repair',
   'knowledge',
   'document',
 ] as const
@@ -35,7 +36,11 @@ export interface TaskCenterItem {
   errorMessage: string | null
   to: string
   progress: { completed: number; failed: number; total: number } | null
-  stop: { kind: 'batch'; revision: number } | { kind: 'chat'; conversationId: string } | null
+  stop:
+    | { kind: 'batch'; revision: number }
+    | { kind: 'chat'; conversationId: string }
+    | { kind: 'task'; operation: Exclude<TaskCenterKind, 'batch' | 'chat'> }
+    | null
 }
 export interface TaskCenterPage {
   items: TaskCenterItem[]
@@ -60,6 +65,7 @@ export const taskCenterKindLabels: Record<TaskCenterKind, string> = {
   export: 'Word导出',
   learning: '学习问答',
   recommendation: '公式推荐',
+  repair: 'AI 看图纠错',
   knowledge: 'AI 图谱构建',
   document: '文档导出',
 }

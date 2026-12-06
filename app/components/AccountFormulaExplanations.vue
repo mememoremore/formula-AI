@@ -10,6 +10,11 @@ const props = defineProps<{ formula: SavedFormula; ownerId: string }>()
 const route = useRoute()
 const selected = computed(() => props.formula.versions.at(-1)!.id)
 const otherFormula = ref('')
+const domain = ref('')
+const domainMenu = ref<HTMLDetailsElement>()
+const domainTrigger = ref<HTMLElement>()
+const domainOptions = ['数学', '物理', '化学', '概率论与数理统计']
+
 const items = ref<ExplanationHistoryPage['items']>([]),
   cursor = ref<string | null>(null)
 const loading = ref(false),
@@ -23,6 +28,22 @@ let disposed = false,
   sequence = 0,
   controller: AbortController | undefined,
   submitController: AbortController | undefined
+
+function closeDomainMenu(restoreFocus = false) {
+  if (!domainMenu.value?.open) return
+  if (restoreFocus) domainTrigger.value?.focus()
+  domainMenu.value.open = false
+}
+
+function onDomainFocusOut(event: FocusEvent) {
+  if (event.relatedTarget instanceof Node && domainMenu.value?.contains(event.relatedTarget)) return
+  closeDomainMenu()
+}
+
+function selectDomain(option: string) {
+  domain.value = option
+  closeDomainMenu(true)
+}
 
 async function load(more = false) {
   if (more && (loading.value || !cursor.value)) return
@@ -69,6 +90,7 @@ onMounted(() => {
     const raw = sessionStorage.getItem(EXPLANATION_RECOVERY_KEY)
 
     pending.value = parseExplanationIntent(raw, props.ownerId, props.formula.id)
+    if (pending.value?.domain) domain.value = pending.value.domain
     if (raw && !pending.value) {
       let other: unknown
 
@@ -100,7 +122,7 @@ onScopeDispose(() => {
   submitController?.abort()
 })
 
-async function generate() {
+async function generate(regenerate = false) {
   if (sending.value || disposed || !ready.value) return
 
   const intent = pending.value ?? {
@@ -108,6 +130,8 @@ async function generate() {
     formulaId: props.formula.id,
     versionId: selected.value,
     requestKey: crypto.randomUUID(),
+    domain: domain.value.trim() || undefined,
+    regenerate: regenerate || undefined,
   }
 
   sending.value = true
@@ -121,7 +145,12 @@ async function generate() {
       '/api/account/formulas/' + intent.formulaId + '/explanations',
       {
         method: 'POST',
-        body: { versionId: intent.versionId, requestKey: intent.requestKey },
+        body: {
+          versionId: intent.versionId,
+          requestKey: intent.requestKey,
+          domain: intent.domain,
+          regenerate: intent.regenerate,
+        },
         headers: { 'x-account-id': props.ownerId },
         retry: 0,
         timeout: 20000,
@@ -162,12 +191,58 @@ const labels = { QUEUED: '排队中', PROCESSING: '生成中', FAILED: '未完�
       <h2 id="explanation-create">AI 帮我理解</h2>
     </header>
     <div class="explanation-actions">
+      <div class="domain-field">
+        <label for="explanation-domain" class="field-label">解释领域（选填）</label>
+        <div class="domain-control">
+          <input
+            id="explanation-domain"
+            v-model="domain"
+            class="input"
+            maxlength="60"
+            placeholder="例如 数学·概率论"
+            :disabled="sending || !!pending"
+          />
+          <details
+            v-if="!sending && !pending"
+            ref="domainMenu"
+            class="domain-menu"
+            @focusout="onDomainFocusOut"
+            @keydown.esc.prevent.stop="closeDomainMenu(true)"
+          >
+            <summary ref="domainTrigger" class="domain-trigger" aria-label="选择常用解释领域">
+              <AppIcon name="chevron" :size="15" />
+            </summary>
+            <ul class="domain-options">
+              <li v-for="option in domainOptions" :key="option">
+                <button
+                  type="button"
+                  class="domain-option"
+                  :aria-pressed="domain === option"
+                  @pointerdown.prevent
+                  @click="selectDomain(option)"
+                >
+                  {{ option }}
+                  <AppIcon v-if="domain === option" name="check" :size="14" />
+                </button>
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
       <button
         class="button button-primary button-block"
         :disabled="sending || !ready"
-        @click="generate"
+        @click="generate()"
       >
         {{ sending ? '正在确认提交…' : pending ? '确认原解释请求' : '一键解释' }}
+      </button>
+      <button
+        v-if="items.length && domain.trim() && !pending"
+        class="text-button"
+        :disabled="sending || !ready"
+        @click="generate(true)"
+      >
+        重新生成当前领域解释
       </button>
       <NuxtLink
         :to="'/ai/new?formulaId=' + encodeURIComponent(formula.id)"
@@ -241,12 +316,6 @@ header p {
   align-items: center;
   margin: 6px 0 0;
 }
-label {
-  font-size: 13px;
-}
-input {
-  margin-right: 6px;
-}
 .explanation-history {
   list-style: none;
   margin: 0;
@@ -288,6 +357,95 @@ small {
   min-width: 0;
   padding-inline: 6px;
   font-size: 14px;
+}
+.domain-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.domain-field .field-label {
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.domain-control {
+  position: relative;
+}
+.domain-control .input {
+  min-height: 44px;
+  padding: 9px 48px 9px 11px;
+  border-radius: 10px;
+}
+.domain-trigger {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--color-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.domain-trigger::-webkit-details-marker {
+  display: none;
+}
+.domain-trigger .app-icon {
+  transition: transform var(--motion-fast) var(--motion-easing);
+}
+.domain-menu[open] .domain-trigger .app-icon {
+  transform: rotate(90deg);
+}
+.domain-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+.domain-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 8px 20px #39275b17;
+  list-style: none;
+}
+.domain-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+}
+.domain-option:hover,
+.domain-option[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+@media (pointer: coarse) {
+  .domain-option {
+    min-height: 44px;
+  }
+  .domain-control .input {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .domain-trigger .app-icon {
+    transition: none;
+  }
+}
+.explanation-actions > .text-button {
+  grid-column: 1 / -1;
+  grid-row: 3;
 }
 .explanation-records summary {
   min-height: 40px;

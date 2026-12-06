@@ -3,7 +3,10 @@ import type {
   FormulaRelationsView,
   RelationCandidatesView,
 } from '#shared/schemas/formula-relations'
-import type { RecommendationTaskView } from '#shared/schemas/formula-recommendations'
+import type {
+  RecommendationHistoryView,
+  RecommendationTaskView,
+} from '#shared/schemas/formula-recommendations'
 import { formulaQueryKeys, type AccountQueryFetch } from './formula-queries'
 
 export const intelligenceKeys = {
@@ -16,6 +19,8 @@ export const intelligenceKeys = {
       id,
       ...(q === undefined ? [] : [q]),
     ] as const,
+  recommendationHistory: (owner: string | undefined, id: string) =>
+    [...formulaQueryKeys.owner(owner), 'recommendation-history', id] as const,
   recommendations: (owner: string | undefined, id: string) =>
     [...formulaQueryKeys.owner(owner), 'recommendations', id] as const,
 }
@@ -73,6 +78,37 @@ export function relationCandidatesQueryOptions(
       return value
     },
     getNextPageParam: (page) => page.nextCursor || undefined,
+  })
+}
+
+export function recommendationHistoryQueryOptions(
+  owner: string | undefined,
+  id: string,
+  enabled: boolean,
+  fetcher: AccountQueryFetch,
+) {
+  return infiniteQueryOptions({
+    queryKey: intelligenceKeys.recommendationHistory(owner, id),
+    enabled: !!owner && !!id && enabled,
+    initialPageParam: null as string | null,
+    queryFn: async ({ signal, pageParam }) => {
+      if (!owner) throw new Error('账号尚未确认')
+
+      const value = await fetcher<RecommendationHistoryView>(
+        `/api/account/formulas/${id}/recommendation-history`,
+        {
+          query: pageParam ? { cursor: pageParam } : undefined,
+          headers: { 'x-account-id': owner },
+          signal,
+          retry: 0,
+          timeout: 15000,
+        },
+      )
+
+      signal.throwIfAborted()
+      return value
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
 }
 

@@ -7,6 +7,7 @@ export const queues = {
   export: 'formula-export',
   learning: 'formula-learning-questions',
   recommendation: 'formula-recommendation',
+  repair: 'formula-repair',
   document: 'formula-document-export',
   knowledge: 'formula-knowledge-build',
 } as const

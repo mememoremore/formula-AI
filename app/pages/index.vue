@@ -119,6 +119,9 @@ await home.request
 .home-recents {
   margin-top: 20px;
 }
+.home-recommendations + .home-recents {
+  margin-top: 10px;
+}
 .section-heading {
   align-items: flex-end;
 }

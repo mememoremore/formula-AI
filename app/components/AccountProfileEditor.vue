@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { IMAGE_UPLOAD_HINT } from '#shared/image-upload'
 import type { AccountUser } from '#shared/types/account'
+import type { LearningProfile } from '#shared/schemas/learning-profile'
 import { profileInputSchema } from '#shared/schemas/profile-input'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 
 const accountFetch = useAccountFetch()
-const props = defineProps<{ user: AccountUser }>()
+const props = defineProps<{ user: AccountUser; learningFields?: boolean }>()
+const grade = ref('')
+const purpose = ref('')
+const learningProfile = ref<LearningProfile>()
 const emit = defineEmits<{ saved: []; expired: []; reload: [] }>()
 const name = ref(props.user.name),
   baseName = ref(props.user.name),
@@ -14,8 +19,16 @@ const name = ref(props.user.name),
   fileInput = ref<HTMLInputElement>(),
   busy = ref(false),
   feedback = ref('')
+const learningLoaded = computed(() => !props.learningFields || !!learningProfile.value)
+const learningDirty = computed(
+  () =>
+    !!learningProfile.value &&
+    (grade.value.trim() !== learningProfile.value.grade ||
+      purpose.value.trim() !== learningProfile.value.learningPurpose),
+)
 const dirty = computed(
   () =>
+    learningDirty.value ||
     !!file.value ||
     name.value.trim() !== baseName.value ||
     (avatar.value === null ? !!props.user.image : avatar.value !== undefined),
@@ -50,7 +63,34 @@ function unload(event: BeforeUnloadEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('beforeunload', unload))
+onMounted(async () => {
+  window.addEventListener('beforeunload', unload)
+  if (!props.learningFields) return
+
+  const active = new AbortController()
+
+  controller = active
+
+  try {
+    const result = await accountFetch<LearningProfile>('/api/account/learning-profile', {
+      headers: { 'x-account-id': props.user.id },
+      signal: active.signal,
+      retry: 0,
+      timeout: 12000,
+    })
+
+    if (disposed || active.signal.aborted) return
+
+    learningProfile.value = result
+    grade.value = result.grade
+    purpose.value = result.learningPurpose
+  } catch (error) {
+    if (disposed || active.signal.aborted) return
+
+    feedback.value = workspaceFeedback(error, '学习资料读取失败，请重新读取。')
+    if ([401, 403].includes((error as { statusCode?: number }).statusCode ?? 0)) emit('expired')
+  }
+})
 onScopeDispose(() => {
   disposed = true
   sequence++
@@ -87,9 +127,21 @@ function reload() {
 }
 
 async function save() {
-  if (busy.value || file.value || !dirty.value) return
+  if (busy.value || file.value || !dirty.value || !learningLoaded.value) return
 
-  const input = profileInputSchema.safeParse({ name: name.value, avatar: avatar.value })
+  const input = profileInputSchema.safeParse({
+    name: name.value,
+    avatar: avatar.value,
+    ...(learningDirty.value && learningProfile.value
+      ? {
+          learning: {
+            grade: grade.value,
+            learningPurpose: purpose.value,
+            expectedRevision: learningProfile.value.revision,
+          },
+        }
+      : {}),
+  })
 
   if (!input.success) {
     feedback.value = input.error.issues[0]?.message ?? '资料格式无效。'
@@ -104,17 +156,30 @@ async function save() {
   busy.value = true
   feedback.value = ''
   try {
-    await accountFetch('/api/account/profile', {
+    const result = await accountFetch<{ learningRevision?: number }>('/api/account/profile', {
       method: 'PATCH',
       body: input.data,
+      headers: { 'x-account-id': props.user.id },
       signal: active.signal,
       retry: 0,
       timeout: 25000,
     })
+
     if (disposed || current !== sequence) return
     baseName.value = submitted
     name.value = submitted
     avatar.value = undefined
+    if (input.data.learning && result.learningRevision !== undefined) {
+      const { grade: savedGrade, learningPurpose } = input.data.learning
+
+      learningProfile.value = {
+        grade: savedGrade,
+        learningPurpose,
+        revision: result.learningRevision,
+      }
+      grade.value = savedGrade
+      purpose.value = learningPurpose
+    }
     emit('saved')
   } catch (error) {
     if (disposed || current !== sequence) return
@@ -164,12 +229,35 @@ async function save() {
           <input class="input readonly" :value="user.email" readonly />
           <span class="info-note">邮箱用于登录，在此不可修改。</span>
         </label>
+        <template v-if="learningFields">
+          <label>
+            <span class="field-label">所在年级（选填）</span>
+            <input
+              v-model="grade"
+              class="input"
+              maxlength="80"
+              placeholder="例如：大一、高三"
+              :disabled="busy || !learningLoaded"
+            />
+          </label>
+          <label>
+            <span class="field-label">学习目的（选填）</span>
+            <textarea
+              v-model="purpose"
+              class="input"
+              rows="3"
+              maxlength="2000"
+              placeholder="例如：巩固高等数学，准备考研"
+              :disabled="busy || !learningLoaded"
+            />
+          </label>
+        </template>
       </section>
       <p v-if="feedback" class="error-text" role="alert">{{ feedback }}</p>
       <button
         class="button button-primary button-block"
         type="submit"
-        :disabled="busy || !dirty || !name.trim()"
+        :disabled="busy || !dirty || !name.trim() || !learningLoaded"
       >
         {{ busy ? '正在保存…' : '保存资料' }}
       </button>
@@ -192,6 +280,7 @@ async function save() {
           <AppIcon name="image" :size="18" />
           选择图片
         </button>
+        <p class="info-note">{{ IMAGE_UPLOAD_HINT }}</p>
         <button class="button button-secondary" :disabled="busy" @click="restoreDefault">
           恢复默认头像
         </button>

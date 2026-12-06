@@ -71,8 +71,7 @@ async function logout() {
 <template>
   <div class="settings-page">
     <PageHeader title="设置" back-to="/profile" />
-    <section aria-labelledby="account-heading">
-      <div class="section-heading"><h2 id="account-heading">账号</h2></div>
+    <section aria-label="账号设置">
       <div class="card menu-list">
         <div v-if="status === 'pending'" class="status-panel" role="status">正在确认账号…</div>
         <div v-else-if="error" class="status-panel" role="alert">
@@ -96,7 +95,6 @@ async function logout() {
           <button class="menu-item logout" :disabled="busy" @click="logout">
             <AppIcon name="login" :size="20" />
             <span>{{ busy ? '正在确认退出…' : '退出登录' }}</span>
-            <AppIcon name="chevron" class="menu-chevron" :size="17" />
           </button>
         </template>
         <NuxtLink v-else to="/login?redirect=/settings" class="menu-item">

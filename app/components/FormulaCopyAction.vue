@@ -10,7 +10,12 @@ import { useAccountQueryOwner } from '~/composables/useAccountQueryOwner'
 import { useAccountFetch } from '~/composables/useAccountFetch'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 
-const props = defineProps<{ formulas: string[]; quick?: boolean; disabled?: boolean }>()
+const props = defineProps<{
+  formulas: string[]
+  quick?: boolean
+  disabled?: boolean
+  label?: string
+}>()
 const owner = useAccountQueryOwner()
 const fetcher = useAccountFetch()
 const open = ref(false)
@@ -126,7 +131,7 @@ async function copy(format: FormulaCopyFormat, download = false) {
       :disabled="disabled || !valid || busy"
       @click="open = true"
     >
-      {{ quick ? '更多复制格式' : '复制所选公式' }}
+      {{ quick ? '更多复制格式' : (label ?? '复制所选公式') }}
     </button>
     <AppModal :open="open" title="复制公式" @close="!busy && (open = false)">
       <div class="stack copy-options" :aria-busy="busy">

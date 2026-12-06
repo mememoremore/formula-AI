@@ -22,7 +22,7 @@ defineProps<{ cameraTo: string }>()
     />
   </section>
   <div class="stack home-actions" aria-label="创建公式">
-    <NuxtLink :to="cameraTo" class="button button-primary home-action">
+    <NuxtLink :to="cameraTo" class="button button-white home-action">
       <AppIcon name="camera" :size="26" />
       <span>
         <strong>识别公式</strong>
@@ -54,7 +54,7 @@ defineProps<{ cameraTo: string }>()
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: start;
   gap: 8px;
-  margin: 0 0 16px;
+  margin: 0 0 8px;
 }
 .hero-copy {
   min-width: 0;
@@ -106,6 +106,8 @@ em {
   gap: 14px;
   padding: 12px 16px;
   min-height: 60px;
+  background: var(--color-surface);
+  color: var(--color-text);
   text-align: left;
 }
 .home-action span {
@@ -121,12 +123,23 @@ em {
   display: block;
   font-size: 11px;
   line-height: 1.8;
+  color: var(--home-action-caption, var(--color-text-secondary));
 }
-.button-primary {
-  background: linear-gradient(115deg, var(--color-primary), var(--color-primary-hover));
+@media (hover: hover) {
+  .home-action:hover {
+    --home-action-caption: currentColor;
+
+    border-color: transparent;
+    background: var(--gradient-primary);
+    color: #fff;
+  }
 }
-.button-white small {
-  color: var(--color-text-secondary);
+.home-action:active {
+  --home-action-caption: currentColor;
+
+  border-color: transparent;
+  background: var(--gradient-primary);
+  color: #fff;
 }
 .action-arrow {
   margin-left: auto;

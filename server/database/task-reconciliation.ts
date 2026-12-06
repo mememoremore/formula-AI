@@ -1,4 +1,5 @@
 import {
+  isFormulaRecommendation,
   validateRecommendationOutput,
   recommendationSnapshotSchema,
 } from '../../shared/schemas/formula-recommendations'
@@ -8,6 +9,7 @@ import { bumpChatTurn } from './chat-revision'
 import type { PrismaClient, Prisma } from '../generated/prisma/client'
 import type { PgBoss } from 'pg-boss'
 import type { JobKind } from '../../shared/types/tasks'
+import { repairOutputSchema } from '../../shared/schemas/formula-repair'
 import { queues } from '../queue/client'
 import { lockQueueRecord, queueOwnsTask } from '../queue/record'
 import { readBusinessTask, lockTaskConversation, transitionFailure } from './task-lifecycle'
@@ -44,12 +46,18 @@ async function hasCompletedResult(
         snapshot.versionId === task.versionId &&
         snapshot.learningRevision === task.learningRevision &&
         output.recommendations.every(
-          (item) => exactFormulaText(item.latex) !== exactFormulaText(snapshot.latex),
+          (item) =>
+            !isFormulaRecommendation(item) ||
+            exactFormulaText(item.latex) !== exactFormulaText(snapshot.latex),
         )
       )
     } catch {
       return false
     }
+  }
+  if (kind === 'repair') {
+    const task = await tx.formulaRepairTask.findFirst({ where: { id, ownerId } })
+    return repairOutputSchema.safeParse(task?.result).success
   }
   if (kind === 'learning') {
     const task = await tx.learningQuestionTask.findFirst({ where: { id, ownerId } })
@@ -117,7 +125,8 @@ export async function reconcileTask(
         else if (kind === 'chat') {
           await tx.chatTurn.updateMany({ where, data })
           await bumpChatTurn(tx, ownerId, id)
-        } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
+        } else if (kind === 'repair') await tx.formulaRepairTask.updateMany({ where, data })
+        else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
         else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
         else if (kind === 'knowledge') await tx.knowledgeBuild.updateMany({ where, data })
         else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })
@@ -139,7 +148,8 @@ export async function reconcileTask(
         else if (kind === 'chat') {
           await tx.chatTurn.updateMany({ where, data })
           await bumpChatTurn(tx, ownerId, id)
-        } else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
+        } else if (kind === 'repair') await tx.formulaRepairTask.updateMany({ where, data })
+        else if (kind === 'learning') await tx.learningQuestionTask.updateMany({ where, data })
         else if (kind === 'recommendation') await tx.recommendationTask.updateMany({ where, data })
         else if (kind === 'knowledge') await tx.knowledgeBuild.updateMany({ where, data })
         else if (kind === 'document') await tx.documentExportTask.updateMany({ where, data })

@@ -125,7 +125,7 @@ for (const width of [320, 390, 430, 1440])
     await expect
       .poll(async () => (await db.chatTurn.findUniqueOrThrow({ where: { id: turn.id } })).status)
       .toBe('PROCESSING')
-    await visit(page, '/tasks')
+    await visit(page, '/tasks?state=open')
     await expect(
       page
         .getByRole('navigation', { name: '主导航' })
@@ -162,7 +162,7 @@ for (const width of [320, 390, 430, 1440])
     await expect(card).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '暂无进行中或待处理的任务' })).toBeVisible()
     const tabs = page.getByRole('group', { name: '任务范围' })
-    await tabs.getByRole('button', { name: '已完成', exact: true }).click()
+    await tabs.getByRole('button', { name: '导出结果', exact: true }).click()
     await expect(page.getByRole('heading', { name: '导出结果', exact: true })).toBeVisible()
     await expect(page.locator('article.task-card')).toHaveCount(20)
     await expect(page.locator('article.task-card').filter({ hasText: 'Word导出' })).toHaveCount(20)
@@ -171,7 +171,7 @@ for (const width of [320, 390, 430, 1440])
     await expect(page.getByText('正在查看历史，已暂停自动更新。', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: '返回最新并刷新', exact: true }).click()
     await expect(page.locator('article.task-card')).toHaveCount(20)
-    await tabs.getByRole('button', { name: '进行中与待处理', exact: true }).click()
+    await tabs.getByRole('checkbox', { name: '只看待处理', exact: true }).check()
     const batchResponse = await page.request.post('/api/account/recognition-batches', {
       headers,
       data: {
@@ -214,7 +214,7 @@ for (const width of [320, 390, 430, 1440])
     ).json()) as TaskCenterPage
     expect(summary.items).toHaveLength(1)
     expect(summary.items[0]!.stop).toBeNull()
-    await batchCard.getByRole('link').click()
+    await batchCard.getByRole('link', { name: '查看详情 ›', exact: true }).click()
     await expect(page).toHaveURL('/recognition-batches/' + batch.id)
     await expect(page.getByRole('button', { name: '继续处理', exact: true })).toBeVisible({
       timeout: 30000,

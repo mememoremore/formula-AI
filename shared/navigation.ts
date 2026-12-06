@@ -16,7 +16,7 @@ export function mainTabDestination(
   return target
 }
 const knownPath =
-  /^(?:\/|\/library|\/knowledge-graph|\/recycle-bin|\/review|\/tasks|\/ai(?:\/new|\/[a-zA-Z0-9-]+)?|\/profile(?:\/edit)?|\/upload|\/settings|\/help|\/feedback|\/about|\/(?:formulas|recognitions|exports|document-exports|result)\/[a-zA-Z0-9-]+)$/
+  /^(?:\/|\/library|\/learning-notes|\/knowledge-graph|\/recycle-bin|\/review|\/tasks|\/ai(?:\/new|\/[a-zA-Z0-9-]+)?|\/profile(?:\/edit)?|\/upload|\/settings|\/help|\/feedback|\/about|\/(?:formulas|recognitions|exports|document-exports|result)\/[a-zA-Z0-9-]+)$/
 export function safeReturnPath(value: unknown, fallback = '/profile'): string {
   if (typeof value !== 'string' || value.length > 2048 || /[\\\x00-\x20]/.test(value))
     return fallback
@@ -49,6 +49,7 @@ export function navigationSection(path: string) {
   if (
     [
       '/tasks',
+      '/learning-notes',
       '/profile',
       '/profile/edit',
       '/settings',

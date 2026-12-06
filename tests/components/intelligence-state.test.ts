@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
-import { defineComponent, h, ref, nextTick } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createAccountQueryClient, formulaQueryKeys } from '../../app/queries/formula-queries'
@@ -14,7 +14,7 @@ import type { FormulaLearningView } from '../../shared/schemas/learning'
 
 const modalStub = {
   props: ['open', 'title'],
-  template: `<div v-if="open" role="dialog"><slot /><button @click="$emit('close')">close</button></div>`,
+  template: `<div v-if="open" role="dialog" :aria-label="title"><slot name="heading-prefix" /><slot /><slot name="footer" /><button @click="$emit('close')">close</button></div>`,
 }
 
 const formulaId = '10000000-0000-4000-8000-000000000001'
@@ -115,7 +115,7 @@ test('reads never generate, revision zero is allowed and empty recommendations c
   expect(state.task.value?.status).toBe('COMPLETED')
   expect(state.task.value?.items).toEqual([])
   expect(state.pending.value).toBeUndefined()
-  expect(state.applicable.value).toBe(true)
+  expect(state.task.value?.applicable).toBe(true)
 })
 
 test('unknown receipt survives refresh and keeps original body after saved input changes', async () => {
@@ -182,7 +182,7 @@ test('account change hides private recommendation and recovers only its own rece
   expect(sessionStorage.length).toBe(1)
 })
 
-test('saving uses only server candidate index and updates saved link; changed learning forbids save', async () => {
+test('saving uses only the server candidate index after learning changes', async () => {
   const value: RecommendationTaskView = {
     ...task(),
     items: [
@@ -207,13 +207,12 @@ test('saving uses only server candidate index and updates saved link; changed le
   })
   const { state } = harness(() => useFormulaRecommendations(id, owner, version))
   await flushPromises()
+  client.setQueryData(formulaQueryKeys.learning('a', formulaId), learning(1))
+  await flushPromises()
   expect(await state.save(0)).toBe('saved')
   await flushPromises()
   expect(transport.mock.calls.find(([, options]) => options.method)?.[1].body).toEqual({ index: 0 })
   expect(state.task.value?.savedFormulaIds[0]).toBe('saved')
-  client.setQueryData(formulaQueryKeys.learning('a', formulaId), learning(1))
-  await flushPromises()
-  expect(state.applicable.value).toBe(false)
   const before = transport.mock.calls.length
   await state.save(1)
   expect(transport.mock.calls.length).toBe(before)
@@ -268,7 +267,7 @@ test('search response is scoped to its original key; selection clears on search 
   expect(state.candidates.value).toEqual([])
 })
 
-test('candidate requires explicit confirmation and stale candidate cannot be confirmed', async () => {
+test('a candidate from recommendation history opens in the sheet, can save, and returns to history', async () => {
   const item = {
     kind: 'SIMPLIFICATION' as const,
     sourceIds: [formulaId],
@@ -278,26 +277,58 @@ test('candidate requires explicit confirmation and stale candidate cannot be con
     conditions: 'x>0',
     steps: [{ latex: 'x', explanation: 'check' }],
   }
-  const wrapper = mount(RecommendationCandidate, {
-    props: { item, index: 0, applicable: true, busy: false },
+  const archived: RecommendationTaskView = {
+    ...task(),
+    id: '20000000-0000-4000-8000-000000000003',
+    versionId: '20000000-0000-4000-8000-000000000002',
+    items: [item],
+    savedFormulaIds: [null],
+  }
+  transport.mockImplementation(async (url, options) => {
+    if (options.method === 'POST') {
+      archived.savedFormulaIds = ['saved']
+      return { id: 'saved', replayed: false }
+    }
+    if (url.endsWith('/learning')) return learning()
+    if (url.endsWith('/recommendation-history'))
+      return { tasks: [structuredClone(archived)], nextCursor: null }
+    return task()
+  })
+  const wrapper = mount(FormulaRecommendations, {
+    props: { formulaId, ownerId: 'a', versionId },
     global: {
-      stubs: { MathFormula: true, NuxtLink: true, ChatMessageContent: true, AppModal: modalStub },
+      plugins: [[VueQueryPlugin, { queryClient: client }]],
+      components: { RecommendationCandidate },
+      stubs: {
+        MathFormula: true,
+        AppIcon: true,
+        NuxtLink: true,
+        ChatMessageContent: true,
+        AppModal: modalStub,
+      },
     },
   })
-  expect(wrapper.find('[role=dialog]').exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('适用条件')
-  await wrapper.find('button').trigger('click')
-  expect(wrapper.find('[role=dialog]').exists()).toBe(true)
-  expect(wrapper.text()).toContain('适用条件')
-  expect(wrapper.emitted('save')).toBeUndefined()
-  await wrapper.setProps({ applicable: false })
-  expect(
-    wrapper
-      .findAll('button')
-      .find((button) => button.text() === '确认保存候选')
-      ?.attributes('disabled'),
-  ).toBeDefined()
-  await nextTick()
+  await flushPromises()
+  await wrapper.get('.recommendation-history-link').trigger('click')
+  await flushPromises()
+  const row = wrapper.get('.recommendation-history-row')
+  expect(row.text()).toContain('公式化简')
+  await row.trigger('click')
+  const dialog = wrapper.get('[role=dialog]')
+  expect(dialog.attributes('aria-label')).toBe('推荐详情')
+  expect(dialog.text()).toContain('适用条件')
+  expect(dialog.get('details').attributes('open')).toBeUndefined()
+  expect(wrapper.emitted('saved')).toBeUndefined()
+  await dialog.get('footer button').trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls.find(([, options]) => options.method === 'POST')?.[0]).toBe(
+    '/api/account/recommendations/' + archived.id + '/save',
+  )
+  expect(wrapper.emitted('saved')).toHaveLength(1)
+  await dialog.get('.recommendation-back').trigger('click')
+  expect(dialog.attributes('aria-label')).toBe('推荐记录')
+  expect(wrapper.get('.recommendation-history-row').text()).toContain('已保存')
+  wrapper.unmount()
 })
 
 test('pagination sends cursor under the original search and appends candidates', async () => {
@@ -401,7 +432,7 @@ test('changed relation confirmation submits latest versions without editing eith
   wrapper.unmount()
 })
 
-test('recommendations show the first candidate without switch or regenerate controls', async () => {
+test('recommendations cycle cached candidates and generate only after the last item', async () => {
   const value = task()
   value.items = [0, 1].map((index) => ({
     kind: 'STRUCTURAL',
@@ -412,8 +443,18 @@ test('recommendations show the first candidate without switch or regenerate cont
     conditions: 'condition',
     steps: [{ latex: 'x', explanation: 'step' }],
   }))
+  value.items[1] = {
+    kind: 'PRACTICE',
+    sourceIds: [formulaId],
+    title: 'candidate-1',
+    prompt: 'question',
+    answer: 'answer',
+    explanation: 'explanation',
+  }
   value.savedFormulaIds = [null, null]
-  transport.mockImplementation(async (url) => (url.endsWith('/learning') ? learning() : value))
+  transport.mockImplementation(async (url, options) =>
+    url.endsWith('/learning') ? learning() : options.method ? { ...value, id: 'new-task' } : value,
+  )
   const wrapper = mount(FormulaRecommendations, {
     props: { formulaId, ownerId: 'a', versionId },
     global: {
@@ -433,10 +474,35 @@ test('recommendations show the first candidate without switch or regenerate cont
   expect(wrapper.find('[role=dialog]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('适用条件')
   expect(wrapper.text()).not.toContain('生成公式推荐')
-  expect(wrapper.text()).not.toContain('换一个')
+  expect(wrapper.findAll('.recommendation-heading button').map((button) => button.text())).toEqual([
+    '推荐记录',
+    '换一个',
+  ])
   expect(wrapper.text()).not.toContain('重新生成')
   expect(wrapper.text()).not.toContain('消耗 AI 对话额度')
   expect(wrapper.text()).not.toContain('candidate-1')
   expect(transport.mock.calls.every(([, options]) => !options.method)).toBe(true)
+
+  client.setQueryData(intelligenceKeys.recommendations('a', formulaId), {
+    ...value,
+    applicable: false,
+  })
+  await flushPromises()
+  const replace = wrapper.get('.recommendation-replace')
+  expect(replace.text()).toBe('换一个')
+  expect(wrapper.find('.recommendation-footer').exists()).toBe(false)
+  await replace.trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
+  expect(wrapper.text()).toContain('candidate-1')
+  expect(wrapper.text()).toContain('查看解析')
+  expect(wrapper.text()).not.toContain('加入公式库')
+  const refreshed = wrapper.get('.recommendation-replace')
+  expect(refreshed.text()).toBe('换一个')
+  expect(refreshed.attributes('disabled')).toBeUndefined()
+  await refreshed.trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  expect(wrapper.text()).toContain('candidate-0')
   wrapper.unmount()
 })

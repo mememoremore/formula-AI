@@ -79,7 +79,19 @@ for (const width of [390, 320, 430, 1440]) {
     await expect(page).toHaveURL(
       (url) => url.pathname === '/' && url.searchParams.get('recommendationFormula') === source.id,
     )
-    await expect(page.getByRole('link', { name: /批量处理/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '为你发现', exact: true })).toBeVisible()
+    const actions = page.locator('.home-actions')
+    for (const label of ['识别公式', '输入 LaTeX', '批量处理']) {
+      const entry = actions.getByRole('link', { name: new RegExp('^' + label) })
+      await expect(entry).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(entry).toHaveCSS('color', 'rgb(21, 22, 49)')
+      await entry.hover()
+      await expect(entry).toHaveCSS('background-image', /^linear-gradient\(/)
+      await expect(entry).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await expect(entry.locator('small')).toHaveCSS('color', 'rgb(255, 255, 255)')
+      await page.mouse.move(0, 0)
+      await expect(entry).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    }
     expect(
       await page.evaluate(() => {
         const actions = document.querySelector('.home-actions')!
@@ -152,20 +164,28 @@ for (const width of [390, 320, 430, 1440]) {
     )
     mkdirSync('tmp/intelligence/screenshots', { recursive: true })
     await expect(page.getByRole('button', { name: '更换来源', exact: true })).toHaveCount(0)
-    await expect(recovered.getByRole('button', { name: '换一个', exact: true })).toHaveCount(0)
+    await expect(recovered.getByRole('button', { name: '换一个', exact: true })).toBeVisible()
     await expect(recovered.getByRole('button', { name: '重新生成', exact: true })).toHaveCount(0)
     await recovered.screenshot({ path: 'tmp/intelligence/screenshots/preview-' + width + '.png' })
     await candidate.getByRole('button', { name: '查看详情', exact: true }).click()
-    const detail = candidate.getByRole('dialog', { name: '推荐详情', exact: true })
+    const detail = recovered.getByRole('dialog', { name: '推荐详情', exact: true })
     await expect(detail.getByRole('heading', { name: '适用条件', exact: true })).toBeVisible()
+    const detailBox = (await detail.boundingBox())!
+    const detailTitle = (await detail.locator('.modal-heading h2').boundingBox())!
+    expect(detailTitle.x + detailTitle.width / 2).toBeCloseTo(detailBox.x + detailBox.width / 2, 0)
+    const sourceDisclosure = detail.locator('summary')
+    await expect(detail.getByRole('link', { name: '推荐来源公式', exact: true })).toBeHidden()
+    await sourceDisclosure.click()
     await expect(detail.getByRole('link', { name: '推荐来源公式', exact: true })).toBeVisible()
+    await sourceDisclosure.click()
+    await expect(detail.getByRole('button', { name: '加入公式库', exact: true })).toBeInViewport()
     await noOverflow(page)
     await detail.screenshot({
       path: 'tmp/intelligence/screenshots/preview-details-' + width + '.png',
     })
     await detail.getByRole('button', { name: '关闭弹窗', exact: true }).click()
     await candidate.getByRole('button', { name: '加入公式库', exact: true }).click()
-    await detail.getByRole('button', { name: '确认保存候选', exact: true }).click()
+    await detail.getByRole('button', { name: '加入公式库', exact: true }).click()
     await expect(detail.getByRole('link', { name: '查看已保存公式', exact: true })).toBeVisible()
     await detail.getByRole('button', { name: '关闭弹窗', exact: true }).click()
     await expect(candidate.getByRole('link', { name: '查看已保存公式', exact: true })).toBeVisible()
@@ -185,6 +205,69 @@ for (const width of [390, 320, 430, 1440]) {
       data: { index: 0 },
     })
     expect(await replay.json()).toEqual({ id: latest.savedFormulaIds[0], replayed: true })
+
+    await recovered.getByRole('button', { name: '换一个', exact: true }).click()
+    const practice = recovered.getByRole('article', { name: '推荐候选 2', exact: true })
+    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(practice.getByRole('button', { name: '加入公式库' })).toHaveCount(0)
+
+    const nav = page.getByRole('navigation', { name: '主导航' })
+    await nav.getByRole('link', { name: '公式库', exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/library')
+    await nav.getByRole('link', { name: '首页', exact: true }).click()
+    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/' && url.searchParams.get('recommendationFormula') === source.id,
+    )
+
+    await page.reload()
+    await waitForHydration(page)
+    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+
+    await visit(page, '/')
+    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('recommendationFormula') === source.id,
+    )
+
+    const afterRotation = await page.request.get(
+      '/api/account/formulas/' + source.id + '/recommendations',
+    )
+    expect(((await afterRotation.json()) as RecommendationTaskView).id).toBe(latest.id)
+
+    await practice.getByRole('button', { name: '查看解析' }).click()
+    const analysis = recovered.getByRole('dialog', { name: '答案解析', exact: true })
+    await expect(analysis).toBeVisible()
+    const analysisBox = (await analysis.boundingBox())!
+    const analysisTitle = (await analysis.locator('.modal-heading h2').boundingBox())!
+    expect(analysisBox.width).toBe(detailBox.width)
+    expect(analysisBox.height).toBe(detailBox.height)
+    expect(analysisTitle.x + analysisTitle.width / 2).toBeCloseTo(
+      analysisBox.x + analysisBox.width / 2,
+      0,
+    )
+    await analysis.getByRole('button', { name: '关闭弹窗', exact: true }).click()
+
+    const historyEntry = recovered.getByRole('button', { name: '推荐记录', exact: true })
+    await expect(historyEntry).toHaveClass(/button-secondary/)
+    await expect(page.locator('.home-recents')).toHaveCSS('margin-top', '10px')
+    await historyEntry.click()
+    const history = recovered.getByRole('dialog', { name: '推荐记录', exact: true })
+    const historyRow = history.getByRole('button', { name: /模拟结构示例/ })
+    await expect(historyRow).toContainText('已保存')
+    await history.screenshot({ path: 'tmp/intelligence/screenshots/history-' + width + '.png' })
+    await historyRow.click()
+    await expect(detail.getByRole('link', { name: '查看已保存公式' })).toBeVisible()
+    const archiveBox = (await detail.boundingBox())!
+    const archiveTitle = (await detail.locator('.modal-heading h2').boundingBox())!
+    expect(archiveTitle.x + archiveTitle.width / 2).toBeCloseTo(
+      archiveBox.x + archiveBox.width / 2,
+      0,
+    )
+    await detail.getByRole('button', { name: '推荐记录', exact: true }).click()
+    await expect(historyRow).toBeFocused()
+    await history.getByRole('button', { name: '关闭弹窗', exact: true }).click()
+    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
     await noOverflow(page)
     mkdirSync('tmp/intelligence/screenshots', { recursive: true })
     await page.screenshot({

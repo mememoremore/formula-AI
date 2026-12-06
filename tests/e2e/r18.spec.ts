@@ -336,7 +336,7 @@ for (const width of [320, 390, 430, 1440])
     await expect(page).toHaveURL((url) => url.pathname === '/formulas/new')
     await page.getByLabel('公式名称', { exact: true }).fill('R18手动公式')
     await page.getByLabel('LaTeX', { exact: true }).fill('\\frac{')
-    await expect(page.getByRole('button', { name: '保存到账号公式库' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '保存到公式库' })).toBeDisabled()
     await expect(page.getByText(/公式暂时无法预览/)).toHaveCount(1)
     await expect(page.getByText(/公式暂时无法预览/)).toBeVisible()
     await page.screenshot({
@@ -370,7 +370,7 @@ for (const width of [320, 390, 430, 1440])
       },
       { times: 1 },
     )
-    await page.getByRole('button', { name: '保存到账号公式库' }).click()
+    await page.getByRole('button', { name: '保存到公式库' }).click()
     await expect(page.getByRole('button', { name: '确认上次保存' })).toBeEnabled()
     page.once('dialog', (dialog) => dialog.accept())
     await page.reload()
@@ -391,15 +391,15 @@ for (const width of [320, 390, 430, 1440])
     expect(formula.versions[0]!.isMock).toBe(false)
     await expect(page.getByRole('button', { name: '原始输入', exact: true })).toHaveCount(0)
     await expect(page.locator('.detail-paper .katex')).toBeVisible()
-    await page.getByRole('button', { name: '复制 LaTeX', exact: true }).click()
-    // Clipboard capability is browser-dependent; the explicit fallback must remain usable.
+    await page.getByRole('button', { name: '复制', exact: true }).click()
+    const copyDialog = page.getByRole('dialog', { name: '复制公式', exact: true })
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
     )
-    await page.getByRole('button', { name: '复制 LaTeX', exact: true }).click()
-    await expect(
-      page.getByRole('textbox', { name: '复制 LaTeX：手动复制内容', exact: true }),
-    ).toHaveValue('\\frac{1}{2}')
+    await copyDialog.getByRole('button', { name: '复制LaTeX源码', exact: true }).click()
+    await expect(copyDialog.getByRole('textbox', { name: '手动复制内容' })).toHaveValue(
+      '\\frac{1}{2}',
+    )
     const owner = await db.formula.findUniqueOrThrow({ where: { id: completedId } })
     expect(await db.recognitionTask.count({ where: { ownerId: owner.ownerId } })).toBe(0)
     expect(

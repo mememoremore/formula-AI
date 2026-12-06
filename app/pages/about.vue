@@ -3,7 +3,7 @@ definePageMeta({ bottomNav: false, contentWidth: 'reading' })
 useHead({ title: '关于项目 · 墨析' })
 </script>
 <template>
-  <PageHeader title="关于项目" back-to="/profile" />
+  <PageHeader class="about-header" title="关于项目" back-to="/profile" />
   <section class="about-hero">
     <AppBrand :avatar="false" />
     <span class="eyebrow">写下灵感，读懂公式</span>
@@ -49,12 +49,15 @@ useHead({ title: '关于项目 · 墨析' })
   </NuxtLink>
 </template>
 <style scoped>
+.about-header.page-header {
+  margin-bottom: 4px;
+}
 .about-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 24px 0;
+  padding: 10px 0 24px;
 }
 .about-hero :deep(.app-brand) {
   margin-bottom: 22px;

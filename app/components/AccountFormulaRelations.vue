@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayFormulaTitle } from '#shared/formula-title'
 import { toRef } from 'vue'
 import { useFormulaRelations } from '~/composables/useFormulaRelations'
 import type { RelationFormula } from '#shared/schemas/formula-relations'
@@ -34,7 +35,9 @@ async function reconfirm(formula: RelationFormula) {
           <button class="text-button" @click="query.refetch()">重新读取关联</button>
         </p>
         <article v-for="item in data?.items ?? []" :key="item.id" class="stack relation-item">
-          <NuxtLink :to="'/formulas/' + item.formula.id">{{ item.formula.title }}</NuxtLink>
+          <NuxtLink :to="'/formulas/' + item.formula.id">
+            {{ displayFormulaTitle(item.formula.title, false) }}
+          </NuxtLink>
           <MathFormula :latex="item.formula.latex" />
           <p v-if="item.contentChanged" role="status">公式内容已变化，请重新核对关联。</p>
           <button
@@ -53,7 +56,7 @@ async function reconfirm(formula: RelationFormula) {
             移除关联
           </button>
         </article>
-        <p v-if="data && !data.items.length && !open" class="muted">暂无关联公式</p>
+        <p v-if="data && !data.items.length && !open" class="muted relations-empty">暂无关联公式</p>
         <button
           class="button button-white"
           :disabled="busy || !data || data.items.length >= 20"
@@ -126,5 +129,8 @@ details[open] .relation-chevron {
   min-height: 44px;
   padding: 8px 12px;
   font-size: 13px;
+}
+.relations-empty + .button {
+  align-self: center;
 }
 </style>
