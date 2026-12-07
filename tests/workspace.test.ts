@@ -104,6 +104,7 @@ async function upload(
   cookie = cookieA,
   mime = 'image/png',
   name = '公式.png',
+  closeConnection = false,
 ) {
   return fetch(`${baseURL}/api/account/files`, {
     method: 'POST',
@@ -113,6 +114,7 @@ async function upload(
       'content-type': mime,
       'x-file-name': encodeURIComponent(name),
       'x-upload-key': key,
+      ...(closeConnection ? { connection: 'close' } : {}),
     },
     body: new Uint8Array(data),
   })
@@ -220,12 +222,30 @@ test('JPEG 在服务端完整解码、按 EXIF 校正方向并移除元数据', 
   assert.equal(metadata.exif, undefined)
 })
 
-test('服务器拒绝伪装格式、损坏数据、空内容和超过 10MB 的实际字节', async () => {
-  assert.equal((await upload(png, randomUUID(), cookieA, 'image/jpeg')).status, 415)
-  assert.equal((await upload(Buffer.from('<svg/>'))).status, 415)
-  assert.equal((await upload(png.subarray(0, 24))).status, 400)
-  assert.equal((await upload(Buffer.alloc(0))).status, 400)
-  assert.equal((await upload(Buffer.alloc(10 * 1024 * 1024 + 1))).status, 413)
+async function assertRejectedUpload(data: Buffer, status: number, mime = 'image/png') {
+  const response = await upload(data, randomUUID(), cookieA, mime, '公式.png', true)
+  await response.arrayBuffer()
+  assert.equal(response.status, status)
+}
+
+test('服务器拒绝声明为 JPEG 的 PNG 图片', async () => {
+  await assertRejectedUpload(png, 415, 'image/jpeg')
+})
+
+test('服务器拒绝伪装为 PNG 的 SVG 内容', async () => {
+  await assertRejectedUpload(Buffer.from('<svg/>'), 415)
+})
+
+test('服务器拒绝截断的 PNG 图片', async () => {
+  await assertRejectedUpload(png.subarray(0, 24), 400)
+})
+
+test('服务器拒绝空的图片上传', async () => {
+  await assertRejectedUpload(Buffer.alloc(0), 400)
+})
+
+test('服务器拒绝声明且发送超过 10MB 的图片上传', async () => {
+  await assertRejectedUpload(Buffer.alloc(10 * 1024 * 1024 + 1), 413)
 })
 
 test('无 Content-Length 的分块请求同样受实际字节限制', async () => {
