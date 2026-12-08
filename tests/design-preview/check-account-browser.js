@@ -147,7 +147,7 @@ async function checkAccount(page) {
   await page.screenshot({ path: shots + '会话失败390.png', fullPage: true })
   await mode('account')
   await page.getByRole('button', { name: '重新确认账号' }).click()
-  await page.getByRole('link', { name: '继续刚才的操作' }).waitFor()
+  await page.waitForURL('**/profile')
   ensure(true, 'Session重试识别已登录账号')
   await cookies('login-error', 'login-error')
   await open('/login')

@@ -35,6 +35,16 @@ function startResendWait() {
 }
 
 const isRegister = computed(() => mode.value === 'register')
+const sessionNotice = computed(() => {
+  if (acknowledged.value) {
+    return sessionError.value
+      ? '认证请求已成功，但账号状态暂时无法读取。请重新确认账号，不要重复注册。'
+      : '登录状态尚未确认。请确认浏览器允许本站 Cookie 后重试。'
+  }
+  return sessionError.value ? '暂时无法确认登录状态' : ''
+})
+const loginFeedback = computed(() => (sessionNotice.value ? '' : feedback.value))
+
 let controller: AbortController | undefined,
   disposed = false,
   sequence = 0
@@ -63,27 +73,18 @@ function changeMode() {
   feedback.value = ''
 }
 
-async function confirmSession(navigate = false) {
+async function confirmSession() {
   const expected = sequence
 
   await session.refresh()
   if (disposed || sequence !== expected) return false
-  if (session.error.value) {
-    feedback.value = acknowledged.value
-      ? '认证请求已成功，但账号状态暂时无法读取。请重新确认账号，不要重复注册。'
-      : '暂时无法读取账号状态，请重新连接。'
-    return false
-  }
+  if (session.error.value) return false
   if (session.data.value?.user) {
     boundary.clearPrivate()
-    if (navigate) await navigateTo(accountRedirect(route.query.redirect), { replace: true })
+    await navigateTo(accountRedirect(route.query.redirect), { replace: true })
     return true
   }
-  if (acknowledged.value) {
-    feedback.value =
-      '认证请求已完成，但还未确认登录状态。请确认浏览器允许本站 Cookie 后重新读取账号。'
-    return false
-  }
+
   return false
 }
 
@@ -91,7 +92,8 @@ async function retrySession() {
   if (busy.value) return
   busy.value = true
   try {
-    await confirmSession(acknowledged.value)
+    await confirmSession()
+    if (!session.error.value && !acknowledged.value) feedback.value = ''
   } finally {
     if (!disposed) busy.value = false
   }
@@ -137,7 +139,7 @@ async function submit() {
       ) {
         registrationPending.value = true
         feedback.value = '注册结果或邮件发送状态未确认。若没有收到验证码，请稍后重发。'
-      } else if (!result.error.status || result.error.status >= 500) await confirmSession(true)
+      } else if (!result.error.status || result.error.status >= 500) await confirmSession()
       return
     }
     if (isRegister.value) {
@@ -149,12 +151,12 @@ async function submit() {
     acknowledged.value = true
     password.value = ''
     boundary.clearPrivate()
-    await confirmSession(true)
+    await confirmSession()
   } catch {
     if (disposed || current !== sequence) return
     feedback.value = '请求结果尚未确认，正在核对账号状态。'
 
-    const confirmed = await confirmSession(true)
+    const confirmed = await confirmSession()
 
     if (!confirmed && !session.error.value && !acknowledged.value)
       feedback.value = '尚未确认登录，请核对网络后重试。若注册已完成，可切换到登录。'
@@ -213,12 +215,16 @@ async function verifyRegistration() {
     acknowledged.value = true
     password.value = ''
     boundary.clearPrivate()
-    await confirmSession(true)
+    await confirmSession()
   } catch {
     feedback.value = '验证结果暂未确认，请稍后重试或尝试登录。'
   } finally {
     if (!disposed) busy.value = false
   }
+}
+
+if (account.value?.user && !sessionError.value) {
+  await navigateTo(accountRedirect(route.query.redirect), { replace: true })
 }
 </script>
 <template>
@@ -227,17 +233,7 @@ async function verifyRegistration() {
     <section v-if="sessionStatus === 'pending' && !busy" class="card status-panel" role="status">
       正在确认账号…
     </section>
-    <section v-else-if="account?.user && !sessionError" class="card login-card">
-      <h1>欢迎回来，{{ account.user.name }}</h1>
-      <p class="info-note">你已登录，可以继续刚才的操作。</p>
-      <NuxtLink
-        :to="accountRedirect(route.query.redirect)"
-        class="button button-primary button-block section"
-      >
-        继续刚才的操作
-      </NuxtLink>
-    </section>
-    <template v-else>
+    <template v-else-if="!account?.user || sessionError">
       <header class="login-intro">
         <div class="login-intro-copy">
           <h1 id="login-title">{{ isRegister ? '创建账号' : '账号登录' }}</h1>
@@ -268,18 +264,18 @@ async function verifyRegistration() {
           </svg>
         </div>
       </header>
+      <div v-if="sessionNotice" class="session-notice">
+        <p role="alert">{{ sessionNotice }}</p>
+        <button type="button" class="text-button" :disabled="busy" @click="retrySession">
+          {{ busy ? '正在确认…' : '重新确认账号' }}
+        </button>
+      </div>
       <section class="card login-card" aria-labelledby="login-title">
-        <div v-if="sessionError || acknowledged" class="status-panel section" role="alert">
-          <p>{{ feedback || '账号服务暂时不可用，请重新读取账号状态。' }}</p>
-          <button class="text-button" :disabled="busy" @click="retrySession">
-            {{ busy ? '正在确认…' : '重新确认账号' }}
-          </button>
-        </div>
         <form
           v-if="!registrationPending"
           class="stack login-fields"
           :aria-busy="busy"
-          aria-describedby="login-feedback"
+          :aria-describedby="loginFeedback ? 'login-feedback' : undefined"
           @submit.prevent="submit"
           @compositionstart="composing = true"
           @compositionend="composing = false"
@@ -338,13 +334,7 @@ async function verifyRegistration() {
               </button>
             </div>
           </label>
-          <p
-            id="login-feedback"
-            class="form-feedback"
-            :role="feedback && !sessionError && !acknowledged ? 'alert' : undefined"
-          >
-            {{ !sessionError && !acknowledged ? feedback : '' }}
-          </p>
+
           <button
             class="button button-primary"
             type="submit"
@@ -352,6 +342,9 @@ async function verifyRegistration() {
           >
             {{ busy ? '正在确认…' : isRegister ? '创建账号' : '登录' }}
           </button>
+          <p v-if="loginFeedback" id="login-feedback" class="form-feedback" role="alert">
+            {{ loginFeedback }}
+          </p>
         </form>
         <form v-else class="stack login-fields" @submit.prevent="verifyRegistration">
           <p class="info-note">请查收 {{ email }} 的验证码，有效期为 5 分钟。</p>
@@ -408,6 +401,7 @@ async function verifyRegistration() {
   max-width: 400px;
   margin-inline: auto;
 }
+
 .login-page :deep(.app-brand) {
   margin-bottom: 0;
 }
@@ -465,18 +459,28 @@ async function verifyRegistration() {
   border: 1px solid var(--color-border);
   border-radius: 18px;
 }
-.login-card h1 {
-  font-size: 21px;
-  overflow-wrap: anywhere;
-}
-.login-card > .info-note {
-  margin-top: 6px;
-}
 .login-fields {
   margin-top: 0;
 }
-.login-card > .status-panel {
-  margin: 0 0 16px;
+.session-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 2px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.session-notice p {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.session-notice .text-button {
+  flex-shrink: 0;
 }
 .login-card .button {
   min-height: var(--control-hit-area);
@@ -512,15 +516,24 @@ async function verifyRegistration() {
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
-.form-feedback:empty {
-  display: none;
-}
+
 .input {
   min-height: var(--control-hit-area);
   padding: 9px 12px;
   border-radius: 10px;
   background: #fbf9fe;
   font-size: 16px;
+}
+.input::placeholder {
+  font-size: 14px;
+}
+.input:focus {
+  border-color: var(--color-muted);
+  box-shadow: none;
+}
+.input:focus-visible {
+  outline: 1px solid var(--color-muted);
+  outline-offset: 1px;
 }
 .status-panel {
   text-align: left;
