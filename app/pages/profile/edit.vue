@@ -84,3 +84,11 @@ async function reload() {
     />
   </div>
 </template>
+<style scoped>
+.profile-edit-page :deep(.button-primary) {
+  min-height: 46px;
+  padding: 12px 22px;
+  border-radius: 15px;
+  box-shadow: 0 6px 18px #7861d91c;
+}
+</style>

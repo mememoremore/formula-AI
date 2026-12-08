@@ -244,7 +244,7 @@ async function save() {
             <span class="field-label">学习目的（选填）</span>
             <textarea
               v-model="purpose"
-              class="input"
+              class="input learning-purpose-input"
               rows="3"
               maxlength="2000"
               placeholder="例如：巩固高等数学，准备考研"
@@ -348,6 +348,14 @@ async function save() {
 }
 .input {
   font-size: 16px;
+}
+.learning-purpose-input {
+  field-sizing: content;
+  display: block;
+  min-height: 72px;
+  max-height: 320px;
+  line-height: 1.75;
+  resize: none;
 }
 .readonly {
   color: var(--color-text-secondary);

@@ -214,13 +214,13 @@ async function send() {
       <MathFormula :latex="context.latex" />
     </div>
     <section class="new-chat-welcome">
-      <span class="soft-icon"><AppIcon name="sparkles" :size="25" /></span>
       <h1>把公式，一步步读懂</h1>
       <p>解释符号、梳理推导，也可以直接提出你的问题。</p>
+      <span class="soft-icon" aria-hidden="true"><AppIcon name="sparkles" :size="36" /></span>
     </section>
     <button
       v-if="!context"
-      class="button button-secondary button-block"
+      class="button button-secondary button-block select-chat-formula"
       :disabled="!!pending || busy || selecting"
       @click="showPicker = true"
     >
@@ -291,17 +291,34 @@ async function send() {
   min-width: 0;
 }
 .new-chat-welcome {
-  padding: 20px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 24px;
+  margin: 16px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 .new-chat-welcome h1 {
-  font-size: clamp(22px, 5vw, 28px);
-  margin: 18px 0 12px;
+  margin: 0;
+  font-size: 21px;
   line-height: 1.4;
 }
 .new-chat-welcome p {
   color: var(--color-text-secondary);
+  font-size: 13px;
   line-height: 1.8;
-  font-size: 14px;
+}
+.new-chat-welcome .soft-icon {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 66px;
+  height: 66px;
+}
+.select-chat-formula {
+  margin-bottom: 20px;
 }
 .chip-list {
   display: flex;
