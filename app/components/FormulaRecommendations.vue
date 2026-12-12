@@ -20,6 +20,7 @@ const {
   pending,
   feedback,
   busy,
+  retryingRead,
   recoveryBlocked,
   running,
   historyOpen,
@@ -47,6 +48,7 @@ const currentIndex = computed(() => {
   return currentTask?.items.findIndex(isFormulaRecommendation) ?? -1
 })
 const visibleItem = computed(() => task.value?.items[currentIndex.value])
+const readUnavailable = computed(() => retryingRead.value || query.isError.value)
 const detailTask = computed(() => {
   const selected = archived.value
 
@@ -80,6 +82,7 @@ const nextIndex = computed(
 const hasNext = computed(() => nextIndex.value >= 0)
 const showReplace = computed(
   () =>
+    !readUnavailable.value &&
     task.value?.status === 'COMPLETED' &&
     !!visibleItem.value &&
     !pending.value &&
@@ -165,46 +168,50 @@ async function saveCandidate() {
         </button>
       </div>
     </header>
-    <div class="card stack recommendation-body">
-      <p
-        v-if="!running && !pending && !task && !learning?.contentChanged"
-        class="muted recommendation-intro"
-      >
-        发现相关公式和新的数学主题。
+    <div
+      class="card stack recommendation-body"
+      :class="{ 'recommendation-read-unavailable': readUnavailable }"
+    >
+      <p v-if="readUnavailable" class="recommendation-read-message" role="status">
+        {{ retryingRead ? '正在读取推荐…' : '暂时无法读取推荐' }}
       </p>
-      <p v-if="learningQuery.error.value" role="alert">
-        无法读取已保存资料。
-        <button class="text-button" @click="learningQuery.refetch()">重新读取资料</button>
-      </p>
-      <p v-if="query.error.value" role="alert">
-        暂时无法读取推荐。
-        <button class="text-button" @click="query.refetch()">重新读取推荐</button>
-      </p>
-      <p v-if="feedback" class="info-note" role="status">{{ feedback }}</p>
-      <template v-if="task">
-        <p v-if="running" class="info-note" role="status">生成后会保留结果，可以稍后回来查看。</p>
-        <p v-else-if="task.status === 'FAILED'" role="alert">
-          {{ task.errorMessage || '本次生成失败，可主动重新生成。' }}
+      <template v-else>
+        <p
+          v-if="!running && !pending && !task && !learning?.contentChanged"
+          class="muted recommendation-intro"
+        >
+          发现相关公式和新的数学主题。
         </p>
-        <template v-else-if="task.status === 'COMPLETED'">
-          <p v-if="!visibleItem" role="status">这次没有找到合适的推荐。</p>
-          <RecommendationCandidate
-            v-if="visibleItem"
-            :key="task.id + ':' + currentIndex"
-            :item="visibleItem"
-            :index="currentIndex"
-            :busy="busy"
-            :saved-id="task.savedFormulaIds[currentIndex]"
-            @detail="openLatestDetail"
-          />
-          <p v-if="task.isMock" class="info-note generation-note">
-            模拟推荐，请勿作为真实数学结论使用。
+        <p v-if="learningQuery.error.value" role="alert">
+          无法读取已保存资料。
+          <button class="text-button" @click="learningQuery.refetch()">重新读取资料</button>
+        </p>
+        <p v-if="feedback" class="info-note" role="status">{{ feedback }}</p>
+        <template v-if="task">
+          <p v-if="running" class="info-note" role="status">生成后会保留结果，可以稍后回来查看。</p>
+          <p v-else-if="task.status === 'FAILED'" role="alert">
+            {{ task.errorMessage || '本次生成失败，可主动重新生成。' }}
           </p>
+          <template v-else-if="task.status === 'COMPLETED'">
+            <p v-if="!visibleItem" role="status">这次没有找到合适的推荐。</p>
+            <RecommendationCandidate
+              v-if="visibleItem"
+              :key="task.id + ':' + currentIndex"
+              :item="visibleItem"
+              :index="currentIndex"
+              :busy="busy"
+              :saved-id="task.savedFormulaIds[currentIndex]"
+              @detail="openLatestDetail"
+            />
+            <p v-if="task.isMock" class="info-note generation-note">
+              模拟推荐，请勿作为真实数学结论使用。
+            </p>
+          </template>
         </template>
       </template>
       <div v-if="!showReplace" class="recommendation-footer">
         <NuxtLink
-          v-if="learning?.contentChanged && !pending"
+          v-if="!readUnavailable && learning?.contentChanged && !pending"
           :to="'/formulas/' + formulaId + '#learning'"
           class="button button-secondary"
         >
@@ -215,19 +222,22 @@ async function saveCandidate() {
           class="button button-primary"
           :disabled="
             busy ||
-            recoveryBlocked ||
-            (!pending && (running || !learning || learning.contentChanged))
+            retryingRead ||
+            (!readUnavailable &&
+              (recoveryBlocked || (!pending && (running || !learning || learning.contentChanged))))
           "
-          @click="recommendations.generate()"
+          @click="recommendations.retryReadOrGenerate()"
         >
           {{
-            busy
-              ? '正在确认…'
-              : pending
-                ? '确认原推荐请求'
-                : running
-                  ? '正在生成推荐…'
-                  : '生成公式推荐'
+            readUnavailable
+              ? '生成公式推荐'
+              : busy
+                ? '正在确认…'
+                : pending
+                  ? '确认原推荐请求'
+                  : running
+                    ? '正在生成推荐…'
+                    : '生成公式推荐'
           }}
         </button>
       </div>
@@ -365,6 +375,18 @@ async function saveCandidate() {
   gap: 10px;
   overflow-wrap: anywhere;
   min-width: 0;
+}
+.recommendation-read-unavailable {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 172px;
+}
+.recommendation-read-message {
+  place-self: center;
+  color: var(--color-text-secondary);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
 }
 .recommendation-intro {
   font-size: 14px;

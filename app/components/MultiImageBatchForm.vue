@@ -20,11 +20,6 @@ const locked = computed(
 const active = computed(
   () => items.value.find((item) => item.id === selected.value) ?? items.value[0],
 )
-const total = computed(() =>
-  processing.value === 'single'
-    ? items.value.length
-    : items.value.reduce((sum, item) => sum + item.regions.length, 0),
-)
 const canSubmit = computed(
   () =>
     ready.value &&
@@ -199,11 +194,16 @@ onScopeDispose(() => {
         <fieldset :disabled="locked">
           <legend>处理方式</legend>
           <label>
-            <input v-model="processing" type="radio" value="single" />
+            <input v-model="processing" type="radio" name="multi-image-processing" value="single" />
             每图一个公式
           </label>
           <label>
-            <input v-model="processing" type="radio" value="multiple" />
+            <input
+              v-model="processing"
+              type="radio"
+              name="multi-image-processing"
+              value="multiple"
+            />
             每图框选多个公式
           </label>
         </fieldset>
@@ -227,7 +227,6 @@ onScopeDispose(() => {
             alt="当前待识别图片"
           />
         </template>
-        <p>共{{ items.length }}张图片，{{ total }}个公式。接受一个识别任务使用一次额度。</p>
       </template>
       <p v-if="uploading" role="status">正在依次上传图片…</p>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
@@ -308,12 +307,14 @@ p {
   color: var(--color-primary);
 }
 fieldset {
+  min-width: 0;
   border: 0;
   padding: 0;
   margin: 0;
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0 clamp(12px, 5vw, 24px);
 }
 legend {
   font-size: 14px;
@@ -323,9 +324,20 @@ legend {
 label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 44px;
   font-size: 13px;
+}
+label:has(input:checked) {
+  color: var(--color-primary-hover);
+  font-weight: 650;
+}
+input[type='radio'] {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--color-primary);
 }
 .preview {
   max-width: 100%;

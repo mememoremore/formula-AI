@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ bottomNav: false, contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading', serializeAccountSession: false })
 useHead({ title: '使用帮助 · 墨析' })
 
 const questions = [

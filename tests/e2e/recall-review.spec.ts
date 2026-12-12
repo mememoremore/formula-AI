@@ -130,7 +130,7 @@ test('从公式复习整卡进入列表、逐题核对并切换范围 / 390px', 
   await expect(page).toHaveURL(/\/review$/)
   await expect(page.getByRole('status').filter({ hasText: '已安排下次复习' })).toBeVisible()
   await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
-  await page.getByRole('switch', { name: '提前复习未到期卡片' }).check()
+  await page.getByRole('switch', { name: '提前复习未到期公式' }).check()
   await expect(card).toBeVisible()
   await card.click()
   await expect(startQuestions).toBeVisible()

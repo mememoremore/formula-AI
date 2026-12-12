@@ -1,4 +1,5 @@
 import { safeReturnPath } from '#shared/navigation'
+import type { AccountUser } from '#shared/types/account'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (!to.matched.length || to.path === '/login') return
@@ -12,18 +13,32 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo({ path: to.path, query, hash: to.hash }, { replace: true })
   }
 
-  const session = useAccountSession()
+  try {
+    if (import.meta.server && to.meta.serializeAccountSession === false) {
+      const { user } = await useRequestFetch()<{ user: AccountUser | null }>(
+        '/api/account/session',
+        {
+          timeout: 10_000,
+          retry: 0,
+        },
+      )
 
-  await session.refresh()
+      if (user) return
+    } else {
+      const session = useAccountSession()
 
-  if (session.error.value) {
+      await session.refresh()
+
+      if (session.error.value) throw session.error.value
+      if (session.data.value?.user) return
+    }
+  } catch {
     throw createError({
       statusCode: 503,
       message: '账号服务暂时无法连接，请稍后重试。',
       fatal: true,
     })
   }
-  if (session.data.value?.user) return
 
   return navigateTo(
     { path: '/login', query: { redirect: safeReturnPath(to.fullPath) } },

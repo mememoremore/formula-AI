@@ -7,7 +7,7 @@ import {
   recommendationInputSchema,
   recommendationSnapshotSchema,
   saveRecommendationInputSchema,
-  validateRecommendationOutput,
+  readStoredRecommendations,
   type RecommendationHistoryView,
   type RecommendationTaskView,
 } from '../../shared/schemas/formula-recommendations'
@@ -50,11 +50,7 @@ async function recommendationView(
 ): Promise<RecommendationTaskView> {
   const current = await readLearningInTransaction(tx, ownerId, task.formulaId)
   const snapshot = recommendationSnapshotSchema.parse(task.input)
-  const items =
-    task.items === null
-      ? []
-      : validateRecommendationOutput({ recommendations: task.items }, task.formulaId)
-          .recommendations
+  const items = task.items === null ? [] : readStoredRecommendations(task.items, task.formulaId)
   const saved = await tx.formula.findMany({
     where: {
       ownerId,
@@ -148,10 +144,7 @@ export function submitRecommendations(
     const recent = [
       ...new Set(
         previous.flatMap(({ items }) =>
-          validateRecommendationOutput(
-            { recommendations: items ?? [] },
-            formulaId,
-          ).recommendations.map(recommendationKey),
+          readStoredRecommendations(items ?? [], formulaId).map(recommendationKey),
         ),
       ),
     ]
@@ -267,10 +260,7 @@ export function saveRecommendation(
       if (!task) throw new WorkspaceError(404, '未找到推荐任务。')
       if (task.status !== 'COMPLETED' || task.items === null)
         throw new WorkspaceError(409, '推荐尚未成功完成。')
-      const candidate = validateRecommendationOutput(
-        { recommendations: task.items },
-        task.formulaId,
-      ).recommendations[input.index]
+      const candidate = readStoredRecommendations(task.items, task.formulaId)[input.index]
       if (!candidate) throw new WorkspaceError(400, '未找到这个推荐候选。')
       if (!isFormulaRecommendation(candidate))
         throw new WorkspaceError(400, '练习和易错点不能作为公式加入公式库。')

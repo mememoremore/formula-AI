@@ -62,6 +62,7 @@ export function useFormulaRecommendations(
   const pending = ref<RecommendationInput>()
   const feedback = ref('')
   const busy = ref(false)
+  const retryingRead = ref(false)
   const recoveryBlocked = ref(false)
   const running = computed(() => ['QUEUED', 'PROCESSING'].includes(task.value?.status ?? ''))
   let active: AbortController | undefined
@@ -90,6 +91,7 @@ export function useFormulaRecommendations(
     active = undefined
     generating = false
     busy.value = false
+    retryingRead.value = false
   }
 
   watch(
@@ -107,7 +109,7 @@ export function useFormulaRecommendations(
   watch(
     [version, () => learning.value?.revision],
     () => {
-      if (generating) cancel()
+      if (generating || retryingRead.value) cancel()
     },
     { flush: 'sync' },
   )
@@ -196,6 +198,33 @@ export function useFormulaRecommendations(
         active = undefined
       }
     }
+  }
+
+  async function retryReadOrGenerate() {
+    if (!owner.value || busy.value || retryingRead.value) return
+    if (!query.isError.value) return generate()
+
+    const current = epoch
+
+    retryingRead.value = true
+    try {
+      const result = await query.refetch({ cancelRefetch: false })
+
+      if (current !== epoch || !result.isSuccess) return
+
+      const existing = result.data
+
+      if (
+        !pending.value &&
+        (running.value ||
+          (existing?.status === 'COMPLETED' && existing.items.some(isFormulaRecommendation)))
+      )
+        return
+    } finally {
+      if (current === epoch) retryingRead.value = false
+    }
+
+    await generate()
   }
 
   async function save(index: number, selected = task.value) {
@@ -292,12 +321,14 @@ export function useFormulaRecommendations(
     pending,
     feedback,
     busy,
+    retryingRead,
     recoveryBlocked,
     running,
     historyOpen,
     historyQuery,
     history,
     generate,
+    retryReadOrGenerate,
     save,
   }
 }

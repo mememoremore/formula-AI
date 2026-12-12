@@ -30,7 +30,7 @@ await useAccountSession()
       重新连接账号
     </button>
   </div>
-  <div v-else-if="status === 'pending'" class="card status-panel" role="status">
+  <div v-else-if="status === 'pending' && !account?.user" class="card status-panel" role="status">
     正在确认公式空间…
   </div>
   <template v-else-if="account?.user">

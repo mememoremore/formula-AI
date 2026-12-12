@@ -22,7 +22,7 @@ const categoryFilters = computed(() => [
     count: item.formulaCount,
   })) ?? []),
 ])
-const heading = favoritesOnly ? '已收藏的公式' : '最近保存'
+const heading = favoritesOnly ? '已收藏的公式' : '已保存的公式'
 const categoryLabel = computed(
   () => categoryFilters.value.find((item) => item.id === activeCategory.value)?.name ?? '全部分类',
 )

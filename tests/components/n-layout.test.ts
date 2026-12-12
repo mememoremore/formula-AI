@@ -1,6 +1,9 @@
 import { afterEach, test, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { computed, reactive, ref } from 'vue'
+import { computed, h, reactive, ref, Suspense, useId, watch } from 'vue'
+import LibraryPage from '../../app/pages/library.vue'
+import LibrarySearch from '../../app/components/LibrarySearch.vue'
+import { useLibraryFilters } from '../../app/composables/useLibraryFilters'
 import BatchResultActions from '../../app/components/BatchResultActions.vue'
 import HomeFormulaRecommendations from '../../app/components/HomeFormulaRecommendations.vue'
 import type { RecognitionBatchRegion } from '../../shared/types/recognition-batch'
@@ -43,6 +46,82 @@ const stubs = {
   },
 }
 afterEach(() => vi.unstubAllGlobals())
+
+test('library retains its search field and draft while the login guard revalidates a tab change', async () => {
+  const route = reactive({ query: { view: undefined as string | undefined } })
+  const session = {
+    data: ref<{ user: { id: string } | null }>(),
+    error: ref<Error>(),
+    refresh: vi.fn(),
+    status: ref('pending'),
+  }
+  const push = vi.fn()
+
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('useId', useId)
+  vi.stubGlobal('watch', watch)
+  vi.stubGlobal('definePageMeta', vi.fn())
+  vi.stubGlobal('useHead', vi.fn())
+  vi.stubGlobal('useRoute', () => route)
+  vi.stubGlobal('useRouter', () => ({ push }))
+  vi.stubGlobal('useLibraryFilters', useLibraryFilters)
+  vi.stubGlobal('useAccountSession', () => session)
+
+  const wrapper = mount(
+    {
+      render: () => h(Suspense, null, { default: () => h(LibraryPage) }),
+    },
+    {
+      global: {
+        components: { LibrarySearch },
+        stubs: {
+          ...stubs,
+          AppBrand: true,
+          AppIcon: true,
+          KnowledgeGraphEntry: true,
+          LibraryViews: true,
+          AccountHistory: true,
+          AccountLibrary: { props: ['kind'], template: '<div>{{ kind }}</div>' },
+        },
+      },
+    },
+  )
+
+  await flushPromises()
+  expect(wrapper.text()).toContain('正在确认公式空间')
+  expect(wrapper.find('input[type=search]').exists()).toBe(false)
+
+  session.data.value = { user: { id } }
+  session.status.value = 'success'
+  await flushPromises()
+  const search = wrapper.get<HTMLInputElement>('input[type=search]')
+
+  search.element.value = '未提交的关键词'
+  await search.trigger('input')
+  push.mockClear()
+  session.status.value = 'pending'
+  await flushPromises()
+  expect(wrapper.get('input[type=search]').element).toBe(search.element)
+  expect(wrapper.text()).not.toContain('正在确认公式空间')
+
+  session.status.value = 'success'
+  route.query.view = 'favorites'
+  await flushPromises()
+  expect(wrapper.text()).toContain('favorites')
+  expect(wrapper.get('input[type=search]').element).toBe(search.element)
+
+  route.query.view = 'recent'
+  await flushPromises()
+  expect(wrapper.find('account-history-stub').exists()).toBe(true)
+  expect(wrapper.get('input[type=search]').element).toBe(search.element)
+  expect(search.element.value).toBe('未提交的关键词')
+  expect(push).not.toHaveBeenCalled()
+
+  session.data.value = { user: null }
+  await flushPromises()
+  expect(wrapper.find('input[type=search]').exists()).toBe(false)
+})
 
 test('batch actions select only completed unique results in displayed order and clear on batch change', async () => {
   const wrapper = mount(BatchResultActions, {

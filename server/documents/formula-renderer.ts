@@ -3,12 +3,10 @@ import { TeX } from '@mathjax/src/js/input/tex.js'
 import { SVG } from '@mathjax/src/js/output/svg.js'
 import { liteAdaptor } from '@mathjax/src/js/adaptors/liteAdaptor.js'
 import { RegisterHTMLHandler } from '@mathjax/src/js/handlers/html.js'
-import '@mathjax/src/js/util/asyncLoad/esm.js'
-import '@mathjax/src/js/input/tex/base/BaseConfiguration.js'
-import '@mathjax/src/js/input/tex/ams/AmsConfiguration.js'
-import '@mathjax/src/js/input/tex/newcommand/NewcommandConfiguration.js'
-import '@mathjax/src/js/input/tex/boldsymbol/BoldsymbolConfiguration.js'
-import '@mathjax/src/js/input/tex/mathtools/MathtoolsConfiguration.js'
+import { AmsConfiguration } from '@mathjax/src/js/input/tex/ams/AmsConfiguration.js'
+import { NewcommandConfiguration } from '@mathjax/src/js/input/tex/newcommand/NewcommandConfiguration.js'
+import { BoldsymbolConfiguration } from '@mathjax/src/js/input/tex/boldsymbol/BoldsymbolConfiguration.js'
+import { MathtoolsConfiguration } from '@mathjax/src/js/input/tex/mathtools/MathtoolsConfiguration.js'
 import sharp from 'sharp'
 import { manualFormulaFeedback } from '../../shared/formula-validation'
 import { DocumentConversionError } from './formula-document'
@@ -18,6 +16,15 @@ RegisterHTMLHandler(adaptor)
 const MAX_PIXELS = 2_000_000
 const MAX_WIDTH = 4000
 const MAX_HEIGHT = 1500
+
+// Referencing the configurations keeps their registration in the Nitro bundle.
+const texPackages = [
+  'base',
+  AmsConfiguration.name,
+  NewcommandConfiguration.name,
+  BoldsymbolConfiguration.name,
+  MathtoolsConfiguration.name,
+]
 
 export function checkedDocumentLatex(value: string): string {
   const latex = value.trim()
@@ -53,6 +60,9 @@ export async function formulaPng(formulas: string[], signal?: AbortSignal): Prom
       )
     }
   })
+  // Initialize the installed ESM loader before MathJax caches any dynamic font requests.
+  if (!mathjax.asyncLoad) await import('@mathjax/src/js/util/asyncLoad/esm.js')
+
   const rendered: { data: Buffer; width: number; height: number }[] = []
   let width = 0,
     height = 0
@@ -61,7 +71,7 @@ export async function formulaPng(formulas: string[], signal?: AbortSignal): Prom
     const output = new SVG({ fontCache: 'none' })
     const document = mathjax.document('', {
       InputJax: new TeX({
-        packages: ['base', 'ams', 'newcommand', 'boldsymbol', 'mathtools'],
+        packages: texPackages,
         maxBuffer: 5000,
         maxMacros: 200,
         maxTemplateSubtitutions: 200,

@@ -118,6 +118,64 @@ test('reads never generate, revision zero is allowed and empty recommendations c
   expect(state.task.value?.applicable).toBe(true)
 })
 
+test.each(['existing', 'failed', 'empty'] as const)(
+  'the error card reads again before generating when the retry is %s',
+  async (outcome) => {
+    const existing = {
+      ...task(),
+      items: [
+        {
+          kind: 'SIMPLIFICATION' as const,
+          sourceIds: [formulaId],
+          title: '已保存的推荐',
+          latex: 'x',
+          reason: 'reason',
+          conditions: 'condition',
+          steps: [{ latex: 'x', explanation: 'check' }],
+        },
+      ],
+      savedFormulaIds: [null],
+    }
+    let reads = 0
+    const operations: string[] = []
+
+    transport.mockImplementation(async (url, options) => {
+      if (url.endsWith('/learning')) return learning()
+
+      operations.push(options.method ?? 'GET')
+      if (options.method) return task()
+      if (++reads === 1 || outcome === 'failed') throw new Error('read failed')
+      return outcome === 'existing' ? existing : null
+    })
+    const wrapper = mount(FormulaRecommendations, {
+      props: { formulaId, ownerId: 'a', versionId },
+      global: {
+        plugins: [[VueQueryPlugin, { queryClient: client }]],
+        components: { RecommendationCandidate },
+        stubs: { AppIcon: true, AppModal: modalStub, ChatMessageContent: true, MathFormula: true },
+      },
+    })
+
+    await flushPromises()
+    const card = wrapper.get('.recommendation-read-unavailable')
+    expect(card.get('[role=status]').text()).toBe('暂时无法读取推荐')
+    expect(card.findAll('button').map((button) => button.text())).toEqual(['生成公式推荐'])
+    expect(card.text()).not.toContain('发现相关公式')
+    await card.get('button').trigger('click')
+    await flushPromises()
+
+    expect(operations).toEqual(outcome === 'empty' ? ['GET', 'GET', 'POST'] : ['GET', 'GET'])
+    if (outcome === 'existing') expect(wrapper.get('article').text()).toContain('已保存的推荐')
+    if (outcome === 'failed') {
+      expect(card.get('[role=status]').text()).toBe('暂时无法读取推荐')
+      expect(card.get('button').attributes('disabled')).toBeUndefined()
+    } else {
+      expect(wrapper.find('.recommendation-read-unavailable').exists()).toBe(false)
+    }
+    wrapper.unmount()
+  },
+)
+
 test('unknown receipt survives refresh and keeps original body after saved input changes', async () => {
   const bodies: unknown[] = []
   transport.mockImplementation(async (url, options) => {

@@ -90,7 +90,7 @@ function changeScope(event: Event) {
         :disabled="busy || !!pending"
         @change="changeScope"
       />
-      提前复习未到期卡片
+      提前复习未到期公式
     </label>
     <p v-if="feedback" class="info-note" role="status">{{ feedback }}</p>
     <button

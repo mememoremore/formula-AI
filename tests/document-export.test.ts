@@ -560,6 +560,41 @@ test('文档API鉴权、来源、严格正文与纯读状态一致，跨账号�
   )
 })
 
+test('同一公式通过批量渲染接口连续两次返回 PNG', async (t) => {
+  const origin = testEnvironment.apiUrl
+  const auth = createTestAuthentication(db, {
+    baseURL: origin,
+    secret: process.env.NUXT_AUTH_SECRET ?? '',
+    isDevelopment: false,
+  })
+  const email = `formula-png-${randomUUID()}@formula.test`
+  const registered = await registerVerifiedTestAccount(auth, {
+    body: { email, password: randomBytes(24).toString('base64url'), name: '公式图片隔离测试' },
+    returnHeaders: true,
+  })
+
+  t.after(async () => {
+    await db.user.deleteMany({ where: { email } })
+  })
+  const cookie = registered.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ')
+  const formulas = ['f(x)=\\sin^2 x+\\cos^2 x', '\\boldsymbol{\\alpha} + \\coloneqq']
+  for (const attempt of [1, 2]) {
+    const response = await fetch(origin + '/api/account/math/image', {
+      method: 'POST',
+      headers: { origin, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ formulas }),
+    })
+
+    assert.equal(response.status, 200, `第${attempt}次生成 PNG`)
+    assert.equal(response.headers.get('content-type'), 'image/png')
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+  }
+})
+
 test('任务快照、原文档引用和输入顺序一经接受即不可更新', async (t) => {
   const f = await documentFixture(db, boss, t)
   const source = await db.storedFile.create({

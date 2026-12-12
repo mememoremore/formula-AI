@@ -68,14 +68,23 @@ export function recommendationKey(item: RecommendationItem): string {
     : 'learning:' + exactFormulaText(item.prompt)
 }
 
-export const recommendationOutputSchema = z.strictObject({
-  recommendations: z
-    .array(formulaRecommendationSchema)
+function recommendationList<
+  T extends typeof recommendationItemSchema | typeof formulaRecommendationSchema,
+>(item: T) {
+  return z
+    .array(item)
     .max(3)
     .refine(
       (items) => new Set(items.map(recommendationKey)).size === items.length,
       '同一轮推荐不能重复。',
-    ),
+    )
+}
+
+export const recommendationOutputSchema = z.strictObject({
+  recommendations: recommendationList(formulaRecommendationSchema),
+})
+const storedRecommendationOutputSchema = z.strictObject({
+  recommendations: recommendationList(recommendationItemSchema),
 })
 export const recommendationSnapshotSchema = z.strictObject({
   formulaId: id,
@@ -94,15 +103,27 @@ export const saveRecommendationInputSchema = z.strictObject({
 export type RecommendationItem = z.output<typeof recommendationItemSchema>
 export type RecommendationSnapshot = z.output<typeof recommendationSnapshotSchema>
 
-export function validateRecommendationOutput(raw: unknown, formulaId: string) {
-  const output = recommendationOutputSchema.parse(raw)
+function assertRecommendationSources(items: RecommendationItem[], formulaId: string) {
   if (
-    output.recommendations.some(
+    items.some(
       (item) => item.kind !== 'EXPLORATION' && item.sourceIds[0] !== formulaId.toLowerCase(),
     )
   )
     throw new Error('推荐来源必须是任务源公式。')
+}
+
+export function validateRecommendationOutput(raw: unknown, formulaId: string) {
+  const output = recommendationOutputSchema.parse(raw)
+
+  assertRecommendationSources(output.recommendations, formulaId)
   return output
+}
+
+export function readStoredRecommendations(raw: unknown, formulaId: string) {
+  const { recommendations } = storedRecommendationOutputSchema.parse({ recommendations: raw })
+
+  assertRecommendationSources(recommendations, formulaId)
+  return recommendations
 }
 
 export interface RecommendationTaskView {

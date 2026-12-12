@@ -1,6 +1,6 @@
 import {
   isFormulaRecommendation,
-  validateRecommendationOutput,
+  readStoredRecommendations,
   recommendationSnapshotSchema,
 } from '../../shared/schemas/formula-recommendations'
 import { exactFormulaText } from '../../shared/schemas/formula-relations'
@@ -40,12 +40,12 @@ async function hasCompletedResult(
     if (!task || task.items === null) return false
     try {
       const snapshot = recommendationSnapshotSchema.parse(task.input)
-      const output = validateRecommendationOutput({ recommendations: task.items }, task.formulaId)
+      const items = readStoredRecommendations(task.items, task.formulaId)
       return (
         snapshot.formulaId === task.formulaId &&
         snapshot.versionId === task.versionId &&
         snapshot.learningRevision === task.learningRevision &&
-        output.recommendations.every(
+        items.every(
           (item) =>
             !isFormulaRecommendation(item) ||
             exactFormulaText(item.latex) !== exactFormulaText(snapshot.latex),

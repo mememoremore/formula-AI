@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ bottomNav: false, contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading', serializeAccountSession: false })
 useHead({ title: '关于项目 · 墨析' })
 </script>
 <template>

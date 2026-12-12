@@ -4,7 +4,11 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { before, after, test } from 'node:test'
 import { createDatabaseClient } from '../server/database/client'
 import { createTestQueueClient } from './support/queue-client'
-import { intelligenceFixture, completeRecommendation } from './support/intelligence-fixture'
+import {
+  intelligenceFixture,
+  completeRecommendation,
+  recommendationCandidate,
+} from './support/intelligence-fixture'
 import {
   submitRecommendations,
   readLatestRecommendations,
@@ -238,6 +242,62 @@ test('旧轮候选仍可保存，历史和保存隔离账号，空推荐没有�
     statusCode: 400,
   })
 })
+test('历史混合批次仍可读取、保存原下标的公式，并用来生成下一轮', async (t) => {
+  const f = await intelligenceFixture(db, boss, t)
+  const formulaId = f.source.formula.id
+  const versionId = f.source.version.id
+  const items = [
+    ...['PRACTICE', 'PITFALL'].map((kind) => ({
+      kind,
+      sourceIds: [formulaId],
+      title: kind === 'PRACTICE' ? '历史练习' : '历史辨析',
+      prompt: kind === 'PRACTICE' ? '检查适用条件' : '判断是否可以交换',
+      answer: '核对具体条件',
+      explanation: '按原题条件判断。',
+    })),
+    recommendationCandidate(formulaId),
+  ]
+  const archived = await db.recommendationTask.create({
+    data: {
+      ownerId: f.owner,
+      formulaId,
+      versionId,
+      learningRevision: 0,
+      requestKey: randomUUID(),
+      requestHash: '0'.repeat(64),
+      input: {
+        formulaId,
+        versionId,
+        title: f.source.formula.title,
+        latex: f.source.version.latex,
+        learningRevision: 0,
+        notes: '',
+        conditions: '',
+        masteryNotes: '',
+      },
+      items,
+      status: 'COMPLETED',
+      attemptCount: 1,
+      startedAt: new Date(),
+      finishedAt: new Date(),
+    },
+  })
+
+  assert.deepEqual((await readLatestRecommendations(db, f.owner, formulaId))?.items, items)
+  assert.deepEqual((await readRecommendationHistory(db, f.owner, formulaId)).tasks[0]?.items, items)
+  await assert.rejects(saveRecommendation(db, f.owner, archived.id, { index: 0 }), {
+    statusCode: 400,
+  })
+  const saved = await saveRecommendation(db, f.owner, archived.id, { index: 2 })
+  assert.deepEqual((await readRecommendationTask(db, f.owner, archived.id)).savedFormulaIds, [
+    null,
+    null,
+    saved.id,
+  ])
+  const next = await submit(f)
+  assert.equal(next.status, 'QUEUED')
+})
+
 test('已有精确源文本拒绝另建；任务输入和完成结果不可变，账号级联完整', async (t) => {
   const f = await intelligenceFixture(db, boss, t),
     task = await completeRecommendation(db, boss, f)

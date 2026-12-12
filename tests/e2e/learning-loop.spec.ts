@@ -470,7 +470,7 @@ for (const width of [390, 320, 430, 1440]) {
     await page.reload()
     await waitForHydration(page)
     await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
-    await page.getByRole('switch', { name: '提前复习未到期卡片' }).check()
+    await page.getByRole('switch', { name: '提前复习未到期公式' }).check()
     await expect(
       page.getByRole('region', { name: '可复习公式' }).getByRole('link', { name: /开始复习/ }),
     ).toBeVisible()

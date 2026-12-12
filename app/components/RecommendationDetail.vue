@@ -26,7 +26,10 @@ const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined
     </header>
     <template v-if="formula">
       <div class="detail-formula"><MathFormula :latex="formula.latex" /></div>
-      <ChatMessageContent :content="formula.reason" />
+      <section class="detail-section">
+        <h4>为什么推荐</h4>
+        <ChatMessageContent :content="formula.reason" />
+      </section>
 
       <section class="detail-condition">
         <h4>适用条件</h4>

@@ -78,7 +78,7 @@ for (const width of [320, 390, 430, 1440])
       ).status(),
     ).toBe(200)
     await visit(page, '/library')
-    const listHeading = page.getByRole('heading', { name: '最近保存', exact: true })
+    const listHeading = page.getByRole('heading', { name: '已保存的公式', exact: true })
     const categoryTrigger = page.locator('.category-trigger')
     await expect(page.getByRole('button', { name: '选择', exact: true })).toHaveCount(0)
     await expect(categoryTrigger).toHaveCSS('font-size', '13px')
