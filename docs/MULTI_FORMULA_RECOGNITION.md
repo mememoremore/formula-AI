@@ -1,6 +1,6 @@
 # 多图与多公式识别
 
-账号登录后从“公式识别”进入“识别多个公式”。上传一张 JPEG/PNG，手动框选1～20个区域，调整顺序并选择手写或印刷模式，再点击开始识别。也可进入“多图批量识别”，选择最多10张图，移除、排序并逐图预览；处理方式可选每图一个公式或每图手动框选1～20个区域，整批共用手写/印刷模式。支持主动检测候选区域并人工确认，也可手动框选；准备内容可显式保存为本机草稿。
+账号登录后从“公式识别”进入“识别多个公式”。上传一张 JPEG/PNG，手动框选1～20个区域，调整顺序后点击开始识别。也可进入“多图批量识别”，选择最多10张图，移除、排序并逐图预览；处理方式可选每图一个公式或每图手动框选1～20个区域。模型自动识别手写和印刷公式。支持主动检测候选区域并人工确认，也可手动框选；准备内容可显式保存为本机草稿。
 
 ## 图像与结果
 
@@ -10,9 +10,9 @@
 
 ## 数据及事务
 
-RecognitionBatch保存账号、模式、有序请求指纹、状态和调度指针；RecognitionBatchImage保存图片顺序和原图引用；RecognitionRegion保存不可变矩形、顺序、裁剪产物和当前尝试；RecognitionRegionAttempt保留每次用户重试、实际输入文件及识别任务关联。外键包含ownerId，不能绑定其他账号的文件或任务。
+RecognitionBatch 保存账号、有序请求指纹、状态和调度指针；RecognitionBatchImage保存图片顺序和原图引用；RecognitionRegion保存不可变矩形、顺序、裁剪产物和当前尝试；RecognitionRegionAttempt保留每次用户重试、实际输入文件及识别任务关联。外键包含ownerId，不能绑定其他账号的文件或任务。
 
-提交相同请求键和正文返回同一批次；更换原图、模式、顺序或坐标后重用请求键返回409。浏览器仅保存账号范围的提交回执（文件ID、坐标、模式和键），不保存图片Base64；未主动保存的准备内容不保证恢复；已保存草稿与提交回执分别管理。
+提交相同请求键和正文返回同一批次；更换原图、顺序或坐标后重用请求键返回409。浏览器仅保存账号范围的提交回执（文件 ID、坐标和请求键），不保存图片Base64；未主动保存的准备内容不保证恢复；已保存草稿与提交回执分别管理。
 
 资源锁内同时接受子任务、扣额、入队并关联尝试。识别执行继续使用既有队列和执行权校验。调度作业有界执行、原子完成并投递后续唤醒；后台恢复按队列事实核对，缺失记录先暂停核对，不根据耗时重建模型任务。
 
@@ -33,15 +33,15 @@ RecognitionBatch保存账号、模式、有序请求指纹、状态和调度指�
 
 所有接口位于 /api/account/recognition-batches，写操作沿用账号Cookie、来源校验和账号切换保护。
 
-| 方法与路径                          | 请求或响应                                                                   |
-| ----------------------------------- | ---------------------------------------------------------------------------- |
-| POST /                              | requestKey(UUID)、fileId、mode、regions[{x,y,width,height}]；202返回批次快照 |
-| GET /                               | cursor可选；items和nextCursor，最多25条                                      |
-| GET /:id                            | 批次revision、状态、原图元数据、有序区域、当前任务和公式                     |
-| POST /:id/stop                      | expectedRevision                                                             |
-| POST /:id/resume                    | requestKey、expectedRevision                                                 |
-| POST /:id/regions/:regionId/retry   | requestKey、expectedAttempt                                                  |
-| POST /:id/regions/:regionId/replace | requestKey、expectedAttempt、fileId；仅当前失败项可更换输入                  |
+| 方法与路径                          | 请求或响应                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| POST /                              | requestKey(UUID)、fileId、regions[{x,y,width,height}]；202返回批次快照 |
+| GET /                               | cursor可选；items和nextCursor，最多25条                                |
+| GET /:id                            | 批次revision、状态、原图元数据、有序区域、当前任务和公式               |
+| POST /:id/stop                      | expectedRevision                                                       |
+| POST /:id/resume                    | requestKey、expectedRevision                                           |
+| POST /:id/regions/:regionId/retry   | requestKey、expectedAttempt                                            |
+| POST /:id/regions/:regionId/replace | requestKey、expectedAttempt、fileId；仅当前失败项可更换输入            |
 
 接口使用严格Zod结构、有限JSON正文。拒绝额外字段、空/重复/越界区域；允许用户有意选择重叠但不同的矩形。图片经原有认证content接口访问，不公开存储地址。
 
@@ -49,9 +49,9 @@ RecognitionBatch保存账号、模式、有序请求指纹、状态和调度指�
 
 ## 多图请求协议
 
-新增POST /api/account/recognition-batches/multi，不改变原单图POST正文。公共字段requestKey、mode和processing；processing为single时images仅带fileId，由服务端生成每图整图矩形；multiple时每个images项带fileId和1～20个regions。最多10张图，图片ID不可重复；图序和图内区域顺序决定全局结果顺序。
+POST /api/account/recognition-batches/multi 的公共字段是 requestKey 和 processing。processing为single时images仅带fileId，由服务端生成每图整图矩形；multiple时每个images项带fileId和1～20个regions。最多10张图，图片ID不可重复；图序和图内区域顺序决定全局结果顺序。
 
-旧单图哈希协议保持不变，多图使用独立协议指纹。多图回执与旧单图回执分开保存，重放不能改图片、处理方式、模式、顺序或区域。详情新增images及区域来源；fileId/image保留首图兼容字段。历史只返回摘要与图片/区域数量。
+单图和多图使用独立的请求指纹。多图回执与旧单图回执分开保存，重放不能改图片、处理方式、顺序或区域。移除旧识别模式时，迁移根据历史图片及区域重算指纹，保留原请求键。详情新增images及区域来源；fileId/image保留首图兼容字段。历史只返回摘要与图片/区域数量。
 
 最多200个区域是结构上限，不是额度承诺：默认每日50次识别、每分钟10次上传和128MiB账号存储限制继续生效。提交前检查当前剩余额度，但接受子任务时才扣额。停止/失败/重试语义沿用同一批次流程。
 

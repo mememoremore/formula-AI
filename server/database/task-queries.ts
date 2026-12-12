@@ -131,7 +131,6 @@ export async function readRecognitionTask(
     ...taskState(task),
     resultState: recognitionResultState(task.status, task.formula),
     fileId: task.inputFileId,
-    mode: task.mode === 'HANDWRITTEN' ? 'handwritten' : 'printed',
     requestedTitle: task.requestedTitle,
     formulaId: task.formula && !task.formula.deletedAt ? task.formula.id : null,
     isMock:

@@ -58,9 +58,7 @@ async function checkRecognition(page) {
   }
   async function leave() {
     if (await page.evaluate(() => location.pathname === '/upload')) {
-      const recent = page.getByRole('link', { name: '查看最近识别', exact: true })
-      if (await recent.count()) await recent.click()
-      else await page.getByRole('link', { name: '返回上一页', exact: true }).click()
+      await page.getByRole('link', { name: '返回上一页', exact: true }).click()
       await page.waitForFunction(() => location.pathname !== '/upload')
       await page.locator('.upload-workspace').waitFor({ state: 'hidden' })
       await page.waitForFunction(() => {
@@ -175,10 +173,10 @@ async function checkRecognition(page) {
     }
   })
   await page.getByLabel('选择公式图片', { exact: true }).setInputFiles('tmp/r7-images/普通.png')
-  await page.getByRole('link', { name: '查看最近识别', exact: true }).click()
+  await leave()
   await page.waitForFunction(() => window.__r7Decoded === true)
   ensure(await page.evaluate(() => window.__r7Live.size === 0), '解码期间离页释放临时URL')
-  await page.goBack()
+  await page.goto(base + '/upload?space=account')
   await ready()
   ensure(!(await page.locator('.upload-zone img').count()), '解码旧回调不能回写上传草稿')
   // 两阶段与重复点击。
@@ -217,15 +215,14 @@ async function checkRecognition(page) {
   // 浏览器注入超时：服务端已接受，只丢掉客户端响应。
   await open()
   await image()
-  await page.getByRole('radio', { name: '印刷公式', exact: true }).check()
   await page.evaluate(() => {
     window.__r7Drop = '/api/account/recognitions'
   })
   await page.getByRole('button', { name: '识别', exact: true }).click()
   await page.getByRole('button', { name: '确认上次识别提交', exact: true }).waitFor()
   ensure(
-    await page.getByRole('radio', { name: '手写公式', exact: true }).isDisabled(),
-    '结果未确认时锁定模式和图片',
+    (await page.getByRole('radio', { name: '手写公式', exact: true }).count()) === 0,
+    '结果未确认时也无需选择识别模式',
   )
   await page.screenshot({ path: shots + '提交未确认390.png', fullPage: true })
   await page.getByRole('button', { name: '确认上次识别提交', exact: true }).click()
@@ -236,8 +233,8 @@ async function checkRecognition(page) {
     '提交超时重试沿用请求键，不重复任务',
   )
   ensure(
-    d.submissions.every((x) => x.mode === 'printed'),
-    '安全重试保留原印刷模式',
+    d.submissions.every((x) => !x.hasMode),
+    '初次提交和安全重试都不携带模式',
   )
   await open()
   await image()
@@ -273,21 +270,18 @@ async function checkRecognition(page) {
   await image()
   await page.getByRole('button', { name: '识别', exact: true }).click()
   await page.getByRole('button', { name: '正在提交识别任务…', exact: true }).waitFor()
-  await page.getByRole('link', { name: '查看最近识别', exact: true }).click()
-  await page.waitForURL('**/library?space=account&view=recent')
+  await leave()
+  const destination = page.url()
   await page.waitForFunction(async () => (await (await fetch('/api/__r7debug')).json()).tasks === 1)
-  ensure(
-    await page.evaluate(() => location.pathname === '/library'),
-    '离页后迟到回调不能导航旧任务',
-  )
+  ensure(page.url() === destination, '离页后迟到回调不能导航旧任务')
   await open('quota')
   await image()
   await page.getByRole('button', { name: '识别', exact: true }).click()
   await page.getByRole('alert').filter({ hasText: '今日识别次数' }).waitFor()
   ensure((await debug()).tasks === 0, '额度不足没有创建任务')
   ensure(
-    !(await page.getByRole('radio', { name: '印刷公式', exact: true }).isDisabled()),
-    '明确拒绝后可修改模式',
+    await page.getByRole('button', { name: '识别', exact: true }).isEnabled(),
+    '明确拒绝后可再次提交',
   )
   await open('unavailable')
   await image()

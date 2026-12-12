@@ -15,24 +15,17 @@ export async function submitRecognition(
   input: {
     ownerId: string
     fileId: string
-    mode: 'handwritten' | 'printed'
     requestKey: string
     requestedTitle?: string | null
   },
 ) {
-  const mode = input.mode === 'handwritten' ? 'HANDWRITTEN' : 'PRINTED'
   const requestedTitle = input.requestedTitle ?? null
   const read = async () => {
     const task = await db.recognitionTask.findUnique({
       where: { ownerId_requestKey: { ownerId: input.ownerId, requestKey: input.requestKey } },
     })
-    if (
-      task &&
-      (task.inputFileId !== input.fileId ||
-        task.mode !== mode ||
-        task.requestedTitle !== requestedTitle)
-    )
-      throw new WorkspaceError(409, '这个识别请求编号已用于其他图片、模式或名称。')
+    if (task && (task.inputFileId !== input.fileId || task.requestedTitle !== requestedTitle))
+      throw new WorkspaceError(409, '这个识别请求编号已用于其他提交内容。')
     return task
   }
   return idempotentTask(read, () =>
@@ -45,7 +38,6 @@ export async function submitRecognition(
 export type RecognitionSubmission = {
   ownerId: string
   fileId: string
-  mode: 'handwritten' | 'printed'
   requestKey: string
   requestedTitle?: string | null
 }
@@ -57,19 +49,14 @@ export async function acceptRecognitionInTransaction(
   limits: UsageLimits,
   input: RecognitionSubmission,
 ) {
-  const mode = input.mode === 'handwritten' ? 'HANDWRITTEN' : 'PRINTED'
   const requestedTitle = input.requestedTitle ?? null
   // 在资源锁内再次检查重放，优先于新的准入/额度判断。
   const existing = await tx.recognitionTask.findUnique({
     where: { ownerId_requestKey: { ownerId: input.ownerId, requestKey: input.requestKey } },
   })
   if (existing) {
-    if (
-      existing.inputFileId !== input.fileId ||
-      existing.mode !== mode ||
-      existing.requestedTitle !== requestedTitle
-    )
-      throw new WorkspaceError(409, '这个识别请求编号已用于其他图片、模式或名称。')
+    if (existing.inputFileId !== input.fileId || existing.requestedTitle !== requestedTitle)
+      throw new WorkspaceError(409, '这个识别请求编号已用于其他提交内容。')
     return existing
   }
   const policy = resourcePolicy()
@@ -91,7 +78,6 @@ export async function acceptRecognitionInTransaction(
     data: {
       ownerId: input.ownerId,
       inputFileId: input.fileId,
-      mode,
       requestKey: input.requestKey,
       requestedTitle,
     },

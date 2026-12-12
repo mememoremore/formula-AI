@@ -158,7 +158,6 @@ after(async () => {
 test('识别HTTP提交202且真实排队，Worker未启动时刷新仍可读取', async () => {
   const response = await api('/recognitions', 'POST', {
     fileId: imageId,
-    mode: 'handwritten',
     requestKey: randomUUID(),
     requestedTitle: '三角恒等式',
   })
@@ -185,9 +184,9 @@ test('真实Worker处理后原子保存公式和首版，重复执行不会再�
   await processRecognition(db, boss, store, job)
   assert.equal(await db.formula.count({ where: { recognitionTaskId: saved.id } }), 1)
 })
-test('并发重放只入队一次、只扣一次识别额度，换图片或模式409', async () => {
+test('并发重放只入队一次、只扣一次识别额度，换图片或名称返回409', async () => {
   const requestKey = randomUUID()
-  const body = { fileId: imageId, mode: 'handwritten', requestKey }
+  const body = { fileId: imageId, requestKey }
   const responses = await Promise.all(
     Array.from({ length: 4 }, () => api('/recognitions', 'POST', body)),
   )
@@ -204,7 +203,7 @@ test('并发重放只入队一次、只扣一次识别额度，换图片或模�
       .used,
     2,
   )
-  assert.equal((await api('/recognitions', 'POST', { ...body, mode: 'printed' })).status, 409)
+  assert.equal((await api('/recognitions', 'POST', { ...body, fileId: randomUUID() })).status, 409)
   assert.equal(
     (await api('/recognitions', 'POST', { ...body, requestedTitle: '另一个名称' })).status,
     409,
@@ -244,7 +243,6 @@ test('存储临时失败自动重试最多三次，最终失败不产生公式',
   const task = await submitRecognition(db, boss, defaultUsageLimits, {
     ownerId: owners[0]!,
     fileId: imageId,
-    mode: 'printed',
     requestKey: randomUUID(),
   })
   for (let index = 0; index < 3; index++) {
@@ -275,7 +273,6 @@ test('Worker进程领取后退出，超时监督后可由新实例恢复', async
   const task = await submitRecognition(db, boss, defaultUsageLimits, {
     ownerId: owners[0]!,
     fileId: imageId,
-    mode: 'handwritten',
     requestKey: randomUUID(),
   })
   // 仅缩短本次临时任务的租约，以实际子进程退出验证恢复，无需等待默认90秒。
@@ -588,8 +585,7 @@ test('无效任务参数被拒绝，不创建任务或消耗额度', async () =>
     (
       await api('/recognitions', 'POST', {
         fileId: imageId,
-        mode: 'invalid',
-        requestKey: randomUUID(),
+        requestKey: 'invalid',
       })
     ).status,
     400,
@@ -789,13 +785,12 @@ test('R7 刷新失败任务和重放旧请求不扣额，新键重试只创建�
   }
   const original = await api('/recognitions', 'POST', {
     fileId: imageId,
-    mode: 'printed',
     requestKey: failedRecognition.requestKey,
   })
   assert.equal(original.status, 202)
   assert.equal(((await original.json()) as RecognitionTaskState).id, failedRecognition.id)
   assert.equal(await used(), before)
-  const body = { fileId: imageId, mode: 'printed', requestKey: randomUUID() }
+  const body = { fileId: imageId, requestKey: randomUUID() }
   const replies = await Promise.all([
     api('/recognitions', 'POST', body),
     api('/recognitions', 'POST', body),
@@ -861,15 +856,11 @@ test('R8 SSE 断开重连与重复停止不新增轮次或额度，旧 GET 不�
 test('Zod任务边界保留HTTP错误、鉴权优先级且不创建无效任务', async () => {
   const beforeTasks = await db.recognitionTask.count({ where: { ownerId: owners[0] } })
   const cases: [string, unknown, string][] = [
+    ['/recognitions', { fileId: imageId, requestKey: 'invalid' }, '图片、公式名称或请求编号无效。'],
     [
       '/recognitions',
-      { fileId: imageId, requestKey: randomUUID(), mode: 'unknown' },
-      '图片、识别模式、公式名称或请求编号无效。',
-    ],
-    [
-      '/recognitions',
-      { fileId: imageId, requestKey: randomUUID(), mode: 'printed', requestedTitle: 123 },
-      '图片、识别模式、公式名称或请求编号无效。',
+      { fileId: imageId, requestKey: randomUUID(), requestedTitle: 123 },
+      '图片、公式名称或请求编号无效。',
     ],
     ['/conversations', { requestKey: randomUUID() }, '对话版本或请求编号无效。'],
     [

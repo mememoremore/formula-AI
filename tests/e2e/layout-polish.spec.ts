@@ -101,7 +101,7 @@ test('逐页排版：320、390、430、1440px 与缺关联状态', async ({ page
     expect(Math.abs(album!.width - camera!.width)).toBeLessThan(1)
     await expect(
       page.locator('.upload-settings').getByRole('radio', { name: '手写公式', exact: true }),
-    ).toBeChecked()
+    ).toHaveCount(0)
     await expect(page.getByText('查看今日额度', { exact: true })).toBeVisible()
     await noOverflow()
     await page.screenshot({ path: test.info().outputPath('upload-' + width + '.png') })
@@ -175,7 +175,7 @@ test('逐页排版：320、390、430、1440px 与缺关联状态', async ({ page
   const file = (await uploaded.json()).image
   const submitted = await page.request.post('/api/account/recognitions', {
     headers,
-    data: { fileId: file.id, mode: 'handwritten', requestKey: randomUUID() },
+    data: { fileId: file.id, requestKey: randomUUID() },
   })
   expect(submitted.status()).toBe(202)
   const taskId = (await submitted.json()).id

@@ -7,6 +7,7 @@ import {
 } from '../shared/schemas/formula-relations'
 import {
   recommendationInputSchema,
+  recommendationItemSchema,
   recommendationOutputSchema,
   validateRecommendationOutput,
   saveRecommendationInputSchema,
@@ -63,6 +64,22 @@ test('推荐允许未保存资料和空成功结果，拒绝错误来源或未�
     recommendationOutputSchema.safeParse({ recommendations: [{ ...item(), conditions: '' }] })
       .success,
   ).toBe(false)
+})
+test('新推荐拒绝练习与辨析，历史条目仍能解析', () => {
+  for (const kind of ['PRACTICE', 'PITFALL']) {
+    const archived = {
+      kind,
+      sourceIds: [source],
+      title: '历史条目',
+      prompt: '历史题目',
+      answer: '答案',
+      explanation: '解析',
+    }
+    expect(recommendationItemSchema.parse(archived)).toEqual(archived)
+    expect(() =>
+      validateRecommendationOutput({ recommendations: [item(), archived] }, source),
+    ).toThrow()
+  }
 })
 test('推荐候选校验公式、来源、数量、步骤，保存只接受候选下标', () => {
   for (const bad of [

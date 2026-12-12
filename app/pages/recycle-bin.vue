@@ -7,9 +7,8 @@ import { workspaceFeedback } from '~/utils/workspace-feedback'
 import type { RecycleClearInput } from '#shared/schemas/formula-management'
 import { displayFormulaTitle } from '#shared/formula-title'
 
-definePageMeta({ middleware: 'auth', contentWidth: 'workspace' })
+definePageMeta({ contentWidth: 'reading' })
 useHead({ title: '回收站 · 墨析' })
-await useAccountSession()
 
 const listing = useRecycleBin()
 const { items, error, pending, refreshing, loadingMore, nextCursor, owner } = listing
@@ -88,18 +87,14 @@ function date(value: string) {
 await listing.ready
 </script>
 <template>
-  <PageHeader title="回收站" back-to="/library" class="recycle-header" />
+  <PageHeader title="" back-to="/profile" class="recycle-header" />
+  <LearningSpaceHero
+    title="公式回收站"
+    description="给误删的公式，一次重新找回的机会。"
+    icon="trash"
+  />
   <div class="recycle-toolbar">
-    <p class="recycle-note">删除的公式保留10天。</p>
-    <button
-      v-if="!error && items.length"
-      type="button"
-      class="text-button danger"
-      :disabled="locked || refreshing"
-      @click="prepareClear"
-    >
-      清空
-    </button>
+    <p class="recycle-note">删除的公式可在 10 天内恢复；清空回收站后无法恢复。</p>
   </div>
   <div v-if="error" class="card recycle-state" role="alert">
     <p>回收站暂时无法读取。</p>
@@ -107,23 +102,39 @@ await listing.ready
   </div>
   <div v-else-if="pending" class="card recycle-state" role="status">正在读取回收站…</div>
   <template v-else>
-    <div v-if="items.length" class="recycle-selection">
-      <button
-        type="button"
-        class="button button-white"
-        :disabled="locked"
-        @click="selection.selectAll"
-      >
+    <div class="recycle-selection workspace-selection">
+      <label>
+        <input
+          type="checkbox"
+          :checked="items.length > 0 && selected.length === Math.min(items.length, 100)"
+          :disabled="locked || !items.length"
+          @change="
+            selected.length === Math.min(items.length, 100)
+              ? selection.clear()
+              : selection.selectAll()
+          "
+        />
         全选
-      </button>
-      <button
-        type="button"
-        class="button button-primary"
-        :disabled="locked || !selected.length"
-        @click="prepareRestore"
-      >
-        恢复
-      </button>
+        <span>已选 {{ selected.length }} 条</span>
+      </label>
+      <div class="recycle-selection-actions">
+        <button
+          type="button"
+          class="button button-primary"
+          :disabled="locked || !selected.length"
+          @click="prepareRestore"
+        >
+          恢复
+        </button>
+        <button
+          type="button"
+          class="button button-secondary danger"
+          :disabled="locked || refreshing || !items.length"
+          @click="prepareClear"
+        >
+          清空
+        </button>
+      </div>
     </div>
     <p v-if="feedback && !frozen && !clearInput" class="recycle-note" role="status">
       {{ feedback }}
@@ -149,7 +160,11 @@ await listing.ready
         </div>
       </label>
     </LibraryGrid>
-    <EmptyState v-else title="回收站为空" action-label="返回公式库" action-to="/library" />
+    <div v-else class="card workspace-empty">
+      <span class="space-empty-icon"><AppIcon name="trash" :size="30" /></span>
+      <h2>回收站空空的</h2>
+      <p>删除的公式会暂存于此，方便你及时找回。</p>
+    </div>
     <p v-if="listing.feedback.value" class="error-text recycle-note" role="alert">
       {{ listing.feedback.value }}
     </p>
@@ -192,8 +207,19 @@ await listing.ready
 </template>
 <style scoped>
 .recycle-header.page-header {
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
+:deep(.library-grid) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.recycle-toolbar,
+.recycle-selection {
+  flex-wrap: wrap;
+}
+.recycle-content {
+  min-width: 0;
+}
+
 .recycle-selection {
   display: flex;
   gap: 8px;
@@ -202,18 +228,30 @@ await listing.ready
 .recycle-selection .button {
   min-height: 44px;
 }
+.recycle-selection-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
+.recycle-selection button:disabled {
+  opacity: 0.35;
+}
 .recycle-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  background: #f0eafa;
+  border-radius: 16px;
+  padding: 16px;
 }
 .recycle-toolbar .recycle-note {
   margin: 0;
-}
-.recycle-toolbar button {
-  min-height: 44px;
+  color: #9c86b9;
+  font-size: 14px;
 }
 .danger {
   color: #b42318;
@@ -272,5 +310,29 @@ await listing.ready
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 18px;
+}
+.workspace-empty {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 40px 22px;
+  text-align: center;
+}
+.workspace-empty h2 {
+  font-size: 18px;
+}
+.workspace-empty p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--color-muted);
+}
+.space-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 20px;
+  background: #f0eafd;
+  color: #9181eb;
 }
 </style>

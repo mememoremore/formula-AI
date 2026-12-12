@@ -27,7 +27,6 @@ const navigate = vi.fn()
 const clear = vi.fn()
 const preview = vi.fn()
 let draft: {
-  mode: ReturnType<typeof ref<'handwritten' | 'printed'>>
   ownerId: ReturnType<typeof ref<string | null>>
   confirmOwner: ReturnType<typeof vi.fn>
 }
@@ -67,7 +66,7 @@ beforeEach(() => {
   recoveryReady.value = true
   receipt.value = undefined
   file.value = new File(['image'], 'formula.png', { type: 'image/png' })
-  draft = { mode: ref('handwritten'), ownerId: ref<string | null>(null), confirmOwner: vi.fn() }
+  draft = { ownerId: ref<string | null>(null), confirmOwner: vi.fn() }
   for (const mock of [mocks.recognize, mocks.cancel, navigate, clear, preview]) mock.mockReset()
   vi.stubGlobal('useNuxtApp', () => ({ $uploadDraft: draft }))
   vi.stubGlobal('useUploadPreview', () => ({ replacePreview: preview }))
@@ -115,14 +114,13 @@ test('lost reply preserves input and a restored receipt can confirm without a lo
     ownerId: 'a',
     requestKey: 'original',
     fileId: 'uploaded',
-    mode: 'printed',
     requestedTitle: '恢复的公式',
   } as RecognitionReceipt
   file.value = null
   await flushPromises()
   mocks.recognize.mockResolvedValueOnce({ id: 'confirmed' })
   await state.recognize()
-  expect(mocks.recognize).toHaveBeenLastCalledWith(null, 'printed', '恢复的公式')
+  expect(mocks.recognize).toHaveBeenLastCalledWith(null, '恢复的公式')
   expect(navigate).toHaveBeenCalledExactlyOnceWith('/recognitions/confirmed')
 })
 

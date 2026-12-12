@@ -236,7 +236,7 @@ function enter(event: KeyboardEvent) {
   justify-content: space-between;
 }
 .chat-composer:focus-within {
-  border-color: var(--color-focus);
+  border-color: var(--color-input-focus);
 }
 textarea {
   width: 100%;

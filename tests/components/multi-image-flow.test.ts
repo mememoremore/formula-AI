@@ -84,7 +84,6 @@ test('multi submission replay preserves the first image order and processing mod
   const { submission, wrapper } = host()
   const input = {
     requestKey: ownerId,
-    mode: 'printed' as const,
     processing: 'single' as const,
     images: [{ fileId: ownerId }],
   }
@@ -92,7 +91,7 @@ test('multi submission replay preserves the first image order and processing mod
   await submission.submit(input)
   expect(submission.receipt.value).toEqual(input)
   mocks.fetch.mockResolvedValueOnce({ id: ownerId })
-  await submission.submit({ ...input, mode: 'handwritten' })
+  await submission.submit({ ...input, images: [{ fileId: image.id }] })
   expect(mocks.fetch.mock.calls[1]![1].body).toEqual(input)
   expect(submission.acceptedId.value).toBe(ownerId)
   wrapper.unmount()
@@ -100,7 +99,6 @@ test('multi submission replay preserves the first image order and processing mod
 
 const submissionInput = {
   requestKey: ownerId,
-  mode: 'printed' as const,
   processing: 'single' as const,
   images: [{ fileId: ownerId }],
 }

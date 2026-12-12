@@ -15,7 +15,6 @@ const result = await withInferenceDeadline((signal) =>
     {
       image,
       mimeType: /\.jpe?g$/i.test(imagePath) ? 'image/jpeg' : 'image/png',
-      mode: 'printed',
     },
     signal,
   ),

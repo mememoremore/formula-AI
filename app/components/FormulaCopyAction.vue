@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, useId, watch } from 'vue'
 import {
   formulaClipboardContent,
   copyFormulaText,
@@ -18,9 +18,11 @@ const props = defineProps<{
 }>()
 const owner = useAccountQueryOwner()
 const fetcher = useAccountFetch()
+const { showToast } = useToast()
+const toastScope = 'formula-copy-' + useId()
+const { showToast: showCopyError } = useToast(toastScope)
 const open = ref(false)
 const busy = ref(false)
-const feedback = ref('')
 const manual = ref('')
 const valid = computed(
   () =>
@@ -40,7 +42,6 @@ watch(
     open.value = false
     busy.value = false
     manual.value = ''
-    feedback.value = ''
   },
   { flush: 'sync' },
 )
@@ -74,7 +75,6 @@ async function copy(format: FormulaCopyFormat, download = false) {
   const signal = active.signal
 
   busy.value = true
-  feedback.value = ''
   manual.value = ''
   try {
     if (format === 'image') {
@@ -93,7 +93,6 @@ async function copy(format: FormulaCopyFormat, download = false) {
         link.href = url
         link.download = '公式.png'
         link.click()
-        feedback.value = 'PNG已生成并开始下载。'
       } else await copyFormulaPng(() => png(formulas, account, signal))
     } else {
       const content = formulaClipboardContent(formulas)
@@ -103,15 +102,20 @@ async function copy(format: FormulaCopyFormat, download = false) {
       if (current !== epoch) return
       manual.value = ''
     }
-    if (current === epoch && !download) feedback.value = '内容已复制。'
+    if (current !== epoch || signal.aborted) return
+
+    open.value = false
+    showToast(download ? 'PNG 已开始下载。' : '内容已复制。')
   } catch (error) {
-    if (current === epoch && !signal.aborted)
-      feedback.value = workspaceFeedback(
-        error,
-        format === 'image'
-          ? '图片复制失败，请下载PNG后使用。'
-          : '自动复制失败，请手动复制下方内容。',
-      )
+    if (current !== epoch || signal.aborted) return
+
+    const message = download
+      ? 'PNG 下载失败。'
+      : format === 'image'
+        ? '图片复制失败，请下载 PNG 后使用。'
+        : '自动复制失败，请手动复制下方内容。'
+
+    showCopyError(workspaceFeedback(error, message))
   } finally {
     if (current === epoch) busy.value = false
   }
@@ -133,38 +137,52 @@ async function copy(format: FormulaCopyFormat, download = false) {
     >
       {{ quick ? '更多复制格式' : (label ?? '复制所选公式') }}
     </button>
-    <AppModal :open="open" title="复制公式" @close="!busy && (open = false)">
+    <AppModal
+      :open="open"
+      title="复制公式"
+      description="请选择想要复制的格式"
+      class="copy-format-modal"
+      :close-icon-size="28"
+      @close="!busy && (open = false)"
+    >
       <div class="stack copy-options" :aria-busy="busy">
-        <p>已选择{{ formulas.length }}条公式，按当前顺序复制。</p>
-        <button type="button" class="button button-white" :disabled="busy" @click="copy('latex')">
-          复制LaTeX源码
-        </button>
-        <button type="button" class="button button-white" :disabled="busy" @click="copy('text')">
-          复制普通文本
-        </button>
-        <button type="button" class="button button-white" :disabled="busy" @click="copy('mathml')">
-          复制MathML
-        </button>
-        <p class="info-note">
-          MathML能否粘贴为可编辑公式取决于接收软件。需要可编辑Word时请使用导出。
+        <p v-if="formulas.length > 1" class="info-note">
+          已选择 {{ formulas.length }} 条公式，按当前顺序复制。
         </p>
-        <button
-          type="button"
-          class="button button-white"
-          :disabled="busy || !owner"
-          @click="copy('image')"
-        >
-          复制公式图片
-        </button>
-        <button
-          type="button"
-          class="text-button"
-          :disabled="busy || !owner"
-          @click="copy('image', true)"
-        >
-          下载PNG
-        </button>
-        <p v-if="feedback" role="status">{{ feedback }}</p>
+        <div class="copy-format-grid" role="group" aria-label="复制格式">
+          <button type="button" aria-label="复制LaTeX源码" :disabled="busy" @click="copy('latex')">
+            <strong>LaTeX</strong>
+            <span>公式源码</span>
+          </button>
+          <button type="button" aria-label="复制纯文本" :disabled="busy" @click="copy('text')">
+            <strong>纯文本</strong>
+            <span>粘贴到聊天或笔记</span>
+          </button>
+          <button type="button" aria-label="复制MathML" :disabled="busy" @click="copy('mathml')">
+            <strong>MathML</strong>
+            <span>用于支持的编辑器</span>
+          </button>
+          <button
+            type="button"
+            aria-label="复制公式图片"
+            :disabled="busy || !owner"
+            @click="copy('image')"
+          >
+            <strong>公式图片</strong>
+            <span>保留公式排版</span>
+          </button>
+        </div>
+        <div class="copy-option-footer">
+          <button
+            type="button"
+            class="text-button"
+            :disabled="busy || !owner"
+            @click="copy('image', true)"
+          >
+            <AppIcon name="download" :size="16" />
+            下载 PNG
+          </button>
+        </div>
         <label v-if="manual">
           手动复制内容
           <textarea
@@ -176,6 +194,7 @@ async function copy(format: FormulaCopyFormat, download = false) {
           />
         </label>
       </div>
+      <AppToast :scope="toastScope" />
     </AppModal>
   </div>
 </template>
@@ -187,8 +206,59 @@ async function copy(format: FormulaCopyFormat, download = false) {
   align-items: center;
   min-width: 0;
 }
-.copy-options button {
-  min-height: 44px;
+.copy-format-modal {
+  width: min(calc(100% - 24px), 390px);
+  padding: 15px 16px 12px;
+}
+.copy-format-modal :deep(.modal-heading) {
+  margin-bottom: 10px;
+}
+.copy-format-modal :deep(.modal-heading h2) {
+  flex-shrink: 0;
+  font-size: 20px;
+}
+.copy-options {
+  gap: 12px;
+}
+.copy-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.copy-format-grid button {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 75px;
+  padding: 10px 12px;
+  border: 1px solid #e9e4f3;
+  border-radius: 13px;
+  background: #faf9fd;
+  color: var(--color-text);
+  text-align: start;
+}
+.copy-format-grid button:hover:not(:disabled),
+.copy-format-grid button:focus-visible {
+  border-color: #cdbcf4;
+  background: #f0eafa;
+}
+.copy-format-grid strong {
+  font-size: 15px;
+  font-weight: 640;
+  line-height: 1.4;
+}
+.copy-format-grid span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.copy-option-footer {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid var(--color-border);
 }
 textarea {
   width: 100%;

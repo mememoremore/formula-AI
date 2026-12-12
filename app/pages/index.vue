@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { displayFormulaTitle } from '#shared/formula-title'
+import { recognitionHistoryTitle, recognitionResultPresentation } from '#shared/recognition-result'
 
 const workspace = useAccountSession()
 
-await useAccountSession()
+await workspace
 
 const home = useHomeOverview(workspace)
 const { recent, loading } = home
+const labels = { QUEUED: '排队中', PROCESSING: '识别中', COMPLETED: '已完成', FAILED: '识别失败' }
 const { error: sessionError, status: sessionStatus } = home.session
 
 await home.request
@@ -26,9 +27,12 @@ await home.request
   <section class="home-recents" aria-labelledby="home-recents-title" :aria-busy="loading">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">留住思考的轨迹</p>
-        <h2 id="home-recents-title">继续探索</h2>
+        <h2 id="home-recents-title">最近识别</h2>
       </div>
+      <NuxtLink to="/library?view=recent" class="text-button">
+        全部记录
+        <AppIcon name="arrowRight" :size="14" />
+      </NuxtLink>
     </div>
     <div v-if="sessionError" class="card status-panel home-feedback" role="alert">
       <h3>账号状态暂时无法确认</h3>
@@ -51,55 +55,42 @@ await home.request
     </div>
     <div v-else class="stack home-records">
       <div
-        v-if="recent.failed.length || home.request.error.value"
+        v-if="recent.failed.includes('recognitions') || home.request.error.value"
         class="card status-panel home-feedback"
         role="alert"
       >
-        <h3>{{ recent.failed.length === 1 ? '部分记录暂时未能读取' : '最近记录暂时未能读取' }}</h3>
-        <p>
-          {{ recent.failed.includes('formulas') ? '公式记录暂不可用。' : ''
-          }}{{ recent.failed.includes('conversations') ? '对话记录暂不可用。' : '' }}
-          已读取的内容仍可打开。
-        </p>
+        <h3>最近识别暂时未能读取</h3>
+        <p>请重试，已有识别记录仍保存在账号中。</p>
         <button class="text-button" @click="home.retryRecent">重试最近记录</button>
       </div>
       <RecentEntryCard
-        v-if="recent.conversation"
-        label="最近创建的对话"
-        :title="
-          recent.conversation.latex
-            ? recent.conversation.title.replace(/ · v[0-9]+(?= 解释$|$)/, '')
-            : recent.conversation.title
-        "
+        v-for="item in recent.recognitions"
+        :key="item.id"
+        :title="recognitionHistoryTitle(item)"
         :subtitle="
-          recent.conversation.preview &&
-          recent.conversation.preview.trim() !== recent.conversation.title.trim()
-            ? recent.conversation.preview
-            : '继续提问'
+          item.createdAt.slice(0, 10) +
+          ' · ' +
+          (recognitionResultPresentation(item)?.label || labels[item.status])
         "
-        :latex="recent.conversation.latex ?? undefined"
-        :to="'/ai/' + recent.conversation.id"
-      />
-      <RecentEntryCard
-        v-for="formula in recent.formulas"
-        :key="formula.id"
-        label="最近保存的公式"
-        :title="displayFormulaTitle(formula.title, !!formula.imageId)"
-        :subtitle="formula.category?.name || '未分类'"
         formula
-        :latex="formula.latex"
-        :to="'/formulas/' + formula.id"
-        :image-src="
-          formula.imageId ? '/api/account/files/' + formula.imageId + '/content' : undefined
+        :latex="item.latex ?? undefined"
+        :to="
+          item.formulaId && item.status === 'COMPLETED' && !recognitionResultPresentation(item)
+            ? '/formulas/' + item.formulaId
+            : '/recognitions/' + item.id
         "
       />
       <div
-        v-if="!recent.failed.length && !home.request.error.value && !recent.formulas.length"
+        v-if="
+          !recent.failed.includes('recognitions') &&
+          !home.request.error.value &&
+          !recent.recognitions.length
+        "
         class="card"
       >
         <EmptyState
-          title="等待你的第一笔"
-          description="上传一张清晰的公式图片，把新的思考留在这里。"
+          title="还没有识别记录"
+          description="拍照或上传公式图片，最近 10 条识别记录会显示在这里。"
           action-label="去识别"
           :action-to="home.uploadTo"
         />
@@ -108,6 +99,17 @@ await home.request
   </section>
 </template>
 <style scoped>
+.home-recents :deep(.empty-state .button) {
+  min-width: 156px;
+  min-height: 50px;
+  color: white;
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-button);
+}
+.home-recents :deep(.empty-state p) {
+  font-size: 13px;
+}
+
 .home-brand :deep(a) {
   min-height: var(--control-hit-area);
 }
@@ -123,15 +125,19 @@ await home.request
   margin-top: 10px;
 }
 .section-heading {
-  align-items: flex-end;
+  align-items: center;
+}
+.home-recents .section-heading {
+  min-height: 44px;
+}
+.home-recents .section-heading > .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 .section-heading h2 {
-  font-size: 19px;
-}
-.section-kicker {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  margin-bottom: 3px;
+  font-size: 16px;
 }
 .home-records {
   gap: 16px;
@@ -156,12 +162,5 @@ await home.request
 }
 .loading-card .skeleton:last-child {
   width: 65%;
-}
-.home-note {
-  margin: 24px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  text-align: center;
-  line-height: 1.8;
 }
 </style>

@@ -69,10 +69,7 @@ const items = computed(() => data.value?.pages.flatMap((page) => page.items) ?? 
     >
       <div>
         <h2>{{ batch.historyTitle ?? batch.image.name }}</h2>
-        <p>
-          {{ batch.imageCount ?? 1 }}张图片 · {{ batch.regionCount }}个公式 ·
-          {{ batch.mode === 'printed' ? '印刷' : '手写' }}
-        </p>
+        <p>{{ batch.imageCount ?? 1 }}张图片 · {{ batch.regionCount }}个公式</p>
       </div>
       <span class="batch-status">{{ batchStatusLabels[batch.status] }}</span>
       <AppIcon class="batch-chevron" name="chevron" :size="15" />

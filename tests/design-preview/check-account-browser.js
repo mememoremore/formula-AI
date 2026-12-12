@@ -277,7 +277,7 @@ async function checkAccount(page) {
   await page.screenshot({ path: shots + '保存失败390.png', fullPage: true })
   await mode('account')
   await page.getByRole('button', { name: '保存资料', exact: true }).click()
-  await page.getByText('资料已保存并同步。', { exact: true }).waitFor()
+  await page.getByText('资料已保存并同步', { exact: true }).waitFor()
   ensure(
     await page.getByRole('button', { name: '保存资料', exact: true }).isDisabled(),
     '保存确认后清除脏状态',

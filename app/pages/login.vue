@@ -9,7 +9,7 @@ const route = useRoute(),
   session = useAccountSession(),
   boundary = useNuxtApp().$accountBoundary
 
-await session
+if (session.status.value === 'idle') await session.refresh()
 
 const { data: account, error: sessionError, status: sessionStatus } = session
 const mode = ref<'login' | 'register'>('login'),
@@ -526,14 +526,6 @@ if (account.value?.user && !sessionError.value) {
 }
 .input::placeholder {
   font-size: 14px;
-}
-.input:focus {
-  border-color: var(--color-muted);
-  box-shadow: none;
-}
-.input:focus-visible {
-  outline: 1px solid var(--color-muted);
-  outline-offset: 1px;
 }
 .status-panel {
   text-align: left;

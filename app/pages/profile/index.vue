@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'auth', contentWidth: 'reading', alias: '/account' })
+definePageMeta({ contentWidth: 'reading', alias: '/account' })
 useHead({ title: '我的 · 墨析' })
 
 const session = useAccountSession()
@@ -11,6 +11,7 @@ const menus = [
   { to: '/learning-notes', label: '学习笔记', icon: 'book' },
   { to: '/tasks', label: '任务中心', icon: 'tasks' },
   { to: '/recycle-bin', label: '回收站', icon: 'trash' },
+  { to: '/settings', label: '设置', icon: 'settings' },
   { to: '/help', label: '使用帮助', icon: 'help' },
   { to: '/feedback', label: '意见反馈', icon: 'message' },
   { to: '/about', label: '关于项目', icon: 'info' },
@@ -58,10 +59,6 @@ const personal = [
   <div class="profile-page">
     <div class="profile-brand">
       <AppBrand :avatar="false" :account-user="account?.user ?? null" />
-      <NuxtLink to="/settings" class="text-button profile-settings">
-        <AppIcon name="settings" :size="16" />
-        设置
-      </NuxtLink>
     </div>
     <div v-if="status === 'pending'" class="card status-panel" role="status">正在确认账号…</div>
     <div v-else-if="error" class="card status-panel" role="alert">
@@ -83,13 +80,15 @@ const personal = [
         登录，开启公式空间
       </NuxtLink>
     </section>
-    <section class="review-entry" aria-label="公式复习">
+    <NuxtLink
+      to="/review"
+      class="review-entry"
+      aria-labelledby="profile-review-heading profile-review-action"
+      :aria-describedby="dueReviews === undefined ? undefined : 'profile-review-summary'"
+    >
       <div class="review-copy">
-        <h2>
-          <AppIcon name="book" :size="17" />
-          公式复习
-        </h2>
-        <p v-if="dueReviews !== undefined" class="review-summary">
+        <h2 id="profile-review-heading">公式复习</h2>
+        <p v-if="dueReviews !== undefined" id="profile-review-summary" class="review-summary">
           <template v-if="dueReviews > 0">
             今天有
             <strong>{{ dueReviews }}</strong>
@@ -97,19 +96,10 @@ const personal = [
           </template>
           <template v-else>今天没有待复习的公式，继续积累吧！</template>
         </p>
-        <NuxtLink to="/review" class="review-button">
-          <span class="button button-primary">{{ dueReviews ? '查看待复习' : '进入复习' }}</span>
-        </NuxtLink>
       </div>
-      <div class="review-art" aria-hidden="true">
-        <MathFormula latex="f(x)" :display="false" class="review-mark" />
-        <span class="review-marks">
-          <span />
-          <span />
-          <span />
-        </span>
-      </div>
-    </section>
+      <MathFormula latex="f(x)" :display="false" class="review-mark" aria-hidden="true" />
+      <span id="profile-review-action" class="review-button">去复习</span>
+    </NuxtLink>
     <section
       v-if="status !== 'pending' && !error && account?.user"
       class="profile-shortcuts"
@@ -140,9 +130,6 @@ const personal = [
 }
 .profile-brand :deep(.app-brand) {
   margin-bottom: 0;
-}
-.profile-settings {
-  color: var(--color-text-secondary);
 }
 .profile-hero {
   display: grid;
@@ -196,93 +183,63 @@ const personal = [
   justify-self: start;
 }
 .review-entry {
-  --review-accent: #7854d1;
-
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  min-height: 128px;
+  gap: 10px;
+  min-height: 94px;
   margin-bottom: 11px;
-  padding: 15px 18px 15px 16px;
+  padding: 13px 15px;
   border: 1px solid var(--color-feature-card-border);
   border-radius: 16px;
-  background: var(--gradient-feature-card);
+  background: #f3eef9;
   box-shadow: 0 3px 9px #4329810d;
 }
-.review-copy {
-  display: grid;
-  justify-items: start;
-}
 .review-copy h2 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   font-size: 17px;
   line-height: var(--line-height-heading);
 }
-.review-copy h2 .app-icon,
-.review-art {
-  color: var(--review-accent);
-}
 .review-summary {
-  margin: 5px 0;
-  font-size: 13px;
+  margin: 4px 0 0;
   color: var(--color-text-secondary);
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .review-summary strong {
   color: var(--color-text);
   font-weight: 650;
 }
+.review-mark {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 50%;
+  inset-inline-end: 89px;
+  padding: 0;
+  overflow: visible;
+  color: #e1d2f4;
+  font-size: 40px;
+  line-height: 1;
+  transform: translateY(-50%) rotate(-9deg);
+  pointer-events: none;
+}
 .review-button {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-hit-area);
-  border-radius: 9px;
-}
-.review-button > .button {
-  min-height: 35px;
-  padding: 3px 11px;
-  border-radius: 9px;
-  font-size: var(--font-size-caption);
+  padding: 0 13px;
+  border: 1px solid #e3d3f8;
+  border-radius: 11px;
+  background: #ebdffb;
+  color: #5733a6;
+  font-size: 13px;
   font-weight: 650;
+  white-space: nowrap;
 }
-.review-art {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  min-width: 76px;
-  margin-right: 5px;
-}
-.review-mark {
-  padding: 1px 0;
-  font-size: 31px;
-}
-.review-marks {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 51px;
-  height: 9px;
-}
-.review-marks::before {
-  content: '';
-  position: absolute;
-  inset: 4px 0 auto;
-  border-top: 1px solid currentColor;
-  opacity: 0.26;
-}
-.review-marks span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.34;
-}
-.review-marks span:nth-child(2) {
-  opacity: 0.68;
+.review-entry:is(:hover, :focus-visible) .review-button {
+  background: #e4d3fa;
 }
 .profile-shortcuts {
   display: grid;

@@ -159,7 +159,7 @@ export function useRecognitionBatchSubmission(owner: Ref<string | undefined>) {
     if (transfer) await upload(transfer.file)
   }
 
-  async function submit(mode: 'handwritten' | 'printed', regions: RecognitionRegion[]) {
+  async function submit(regions: RecognitionRegion[]) {
     const account = owner.value
 
     if (
@@ -173,7 +173,6 @@ export function useRecognitionBatchSubmission(owner: Ref<string | undefined>) {
     const body = receipt.value ?? {
       requestKey: crypto.randomUUID(),
       fileId: image.value!.id,
-      mode,
       regions: regions.map((region) => ({ ...region })),
     }
     const valid = recognitionBatchInputSchema.safeParse(body)

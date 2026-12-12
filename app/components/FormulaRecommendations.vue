@@ -37,10 +37,14 @@ const currentIndex = computed(() => {
   const selection = position.value
   const currentTask = task.value
 
-  if (selection && currentTask?.id === selection.taskId && currentTask.items[selection.index]) {
+  if (
+    selection &&
+    currentTask?.id === selection.taskId &&
+    isFormulaRecommendation(currentTask.items[selection.index])
+  ) {
     return selection.index
   }
-  return 0
+  return currentTask?.items.findIndex(isFormulaRecommendation) ?? -1
 })
 const visibleItem = computed(() => task.value?.items[currentIndex.value])
 const detailTask = computed(() => {
@@ -67,7 +71,13 @@ const historyTime = new Intl.DateTimeFormat('zh-CN', {
   timeStyle: 'short',
   timeZone: 'Asia/Shanghai',
 })
-const hasNext = computed(() => currentIndex.value + 1 < (task.value?.items.length ?? 0))
+const nextIndex = computed(
+  () =>
+    task.value?.items.findIndex(
+      (item, index) => index > currentIndex.value && isFormulaRecommendation(item),
+    ) ?? -1,
+)
+const hasNext = computed(() => nextIndex.value >= 0)
 const showReplace = computed(
   () =>
     task.value?.status === 'COMPLETED' &&
@@ -89,7 +99,7 @@ function replaceCandidate() {
 
   if (currentTask && hasNext.value) {
     feedback.value = ''
-    position.value = { taskId: currentTask.id, index: currentIndex.value + 1 }
+    position.value = { taskId: currentTask.id, index: nextIndex.value }
   } else {
     void recommendations.generate()
   }
@@ -160,7 +170,7 @@ async function saveCandidate() {
         v-if="!running && !pending && !task && !learning?.contentChanged"
         class="muted recommendation-intro"
       >
-        发现相关公式、练习和新主题。
+        发现相关公式和新的数学主题。
       </p>
       <p v-if="learningQuery.error.value" role="alert">
         无法读取已保存资料。
@@ -177,7 +187,7 @@ async function saveCandidate() {
           {{ task.errorMessage || '本次生成失败，可主动重新生成。' }}
         </p>
         <template v-else-if="task.status === 'COMPLETED'">
-          <p v-if="!task.items.length" role="status">这次没有找到合适的推荐。</p>
+          <p v-if="!visibleItem" role="status">这次没有找到合适的推荐。</p>
           <RecommendationCandidate
             v-if="visibleItem"
             :key="task.id + ':' + currentIndex"
@@ -382,6 +392,9 @@ async function saveCandidate() {
   padding: 4px 14px;
   border-bottom: 1px solid var(--color-border);
   gap: 8px;
+}
+.recommendation-detail-sheet :deep(.modal-heading) {
+  border-bottom: 0;
 }
 .recommendation-sheet :deep(.modal-heading h2) {
   grid-area: 1 / 2;

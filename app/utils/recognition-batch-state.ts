@@ -13,7 +13,15 @@ export function readBatchReceipt(raw: string | null): RecognitionBatchInput | nu
   if (!raw) return null
   if (raw.length > 16_384) throw new Error('批次提交记录过大，请先检查最近批次。')
 
-  const parsed = recognitionBatchInputSchema.safeParse(JSON.parse(raw) as unknown)
+  let saved: unknown = JSON.parse(raw)
+
+  if (saved && typeof saved === 'object' && 'mode' in saved) {
+    const { mode, ...receipt } = saved
+
+    if (mode === 'handwritten' || mode === 'printed') saved = receipt
+  }
+
+  const parsed = recognitionBatchInputSchema.safeParse(saved)
 
   if (!parsed.success) throw new Error('批次提交记录无法读取，请先检查最近批次。')
   return parsed.data

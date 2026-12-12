@@ -65,7 +65,6 @@ async function make(kind: JobKind): Promise<Fixture> {
       return submitRecognition(db, boss, defaultUsageLimits, {
         ownerId: user.id,
         fileId: image.id,
-        mode: 'handwritten',
         requestKey: randomUUID(),
       })
     }

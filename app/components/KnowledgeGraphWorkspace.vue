@@ -2,7 +2,6 @@
 import { Ellipsis } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
 import { downloadKnowledgeGraph } from '~/utils/knowledge-export'
-import { normalizeFormulaSearch, visibleFormulaText } from '#shared/formula-search'
 import type {
   GraphCommand,
   GraphNode,
@@ -15,7 +14,6 @@ import type {
 const props = defineProps<{ ownerId: string }>()
 const queryClient = useNuxtApp().$queryClient
 const scope = ref<GraphScope>('categories')
-const search = ref('')
 const editing = ref(false)
 const connecting = ref(false)
 const toolsMenu = ref<HTMLDetailsElement>()
@@ -43,31 +41,6 @@ const graphQuery = useQuery(
 )
 
 const graph = computed(() => graphQuery.data.value)
-const filteredGraph = computed(() => {
-  const value = graph.value
-  const query = normalizeFormulaSearch(search.value.trim())
-
-  if (!value || !query) return value
-
-  const matchingEdges = value.relations.filter((edge) =>
-    normalizeFormulaSearch(edge.name + edge.basis).includes(query),
-  )
-  const ids = new Set(matchingEdges.flatMap((edge) => [edge.from, edge.to]))
-
-  for (const node of value.nodes) {
-    if (
-      normalizeFormulaSearch(
-        node.label + (node.kind === 'formula' ? visibleFormulaText(node.latex) : ''),
-      ).includes(query)
-    )
-      ids.add(node.id)
-  }
-  return {
-    ...value,
-    nodes: value.nodes.filter((node) => ids.has(node.id)),
-    relations: value.relations.filter((edge) => ids.has(edge.from) && ids.has(edge.to)),
-  }
-})
 
 watch(
   graph,
@@ -120,7 +93,6 @@ const shownRelation = computed(() => {
 })
 
 watch(scope, () => {
-  search.value = ''
   editing.value = false
   connecting.value = false
   source.value = null
@@ -208,7 +180,6 @@ function closePanel() {
 
 function armNode(id?: string) {
   editing.value = false
-  search.value = ''
   connecting.value = true
   source.value = id ?? null
   panel.value = undefined
@@ -310,14 +281,10 @@ function relationNodes(edge?: GraphRelation) {
         </div>
       </details>
     </PageHeader>
-    <div class="graph-heading">
-      <AppSelect v-model="scope" label="图谱分类" :options="options" :disabled="busy" />
-    </div>
     <section class="graph-card" aria-label="图谱内容">
-      <label class="graph-search">
-        <span class="sr-only">搜索节点或关系</span>
-        <input v-model="search" class="input" type="search" placeholder="搜索公式、分类或关系" />
-      </label>
+      <div class="graph-heading">
+        <AppSelect v-model="scope" label="图谱分类" :options="options" :disabled="busy" />
+      </div>
       <p v-if="graphQuery.isPending.value" class="graph-feedback" role="status">正在读取图谱…</p>
       <div v-else-if="graphQuery.isError.value" class="graph-feedback" role="alert">
         图谱加载失败。
@@ -335,10 +302,9 @@ function relationNodes(edge?: GraphRelation) {
           </button>
         </div>
         <KnowledgeGraphCanvas
-          v-if="filteredGraph"
           ref="canvas"
           :key="scope"
-          :graph="filteredGraph"
+          :graph="graph"
           :editing="true"
           :connecting="connecting"
           :source="source"
@@ -388,7 +354,7 @@ function relationNodes(edge?: GraphRelation) {
         <KnowledgeGraphDetails
           :key="scope"
           kind="list"
-          :graph="filteredGraph ?? graph"
+          :graph="graph"
           :owner-id="ownerId"
           :endpoints="[]"
           :editing="true"
@@ -430,7 +396,6 @@ function relationNodes(edge?: GraphRelation) {
   min-width: 0;
   max-width: 100%;
 }
-.graph-heading,
 .graph-legend {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
@@ -460,10 +425,6 @@ function relationNodes(edge?: GraphRelation) {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.7;
-}
-.graph-search {
-  display: block;
-  margin: 4px 12px 10px;
 }
 .graph-legend {
   padding: 0 12px;
@@ -527,23 +488,20 @@ function relationNodes(edge?: GraphRelation) {
 }
 .graph-heading {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.graph-heading {
-  padding: 4px 8px 4px 12px;
+  padding: 0 18px;
 }
 .graph-heading :deep(.select-select) {
   max-width: 59%;
   min-width: 0;
 }
 .graph-heading :deep(.select-trigger) {
-  min-height: 38px;
-  padding: 2px 6px 2px 0;
+  min-height: 36px;
+  padding: 4px 0;
   border: 0;
   background: transparent;
-  font-weight: 650;
+  box-shadow: none;
+  color: var(--color-primary);
+  font-size: 13px;
 }
 .graph-heading :deep(.select-trigger .app-icon) {
   flex-shrink: 0;
@@ -556,8 +514,8 @@ function relationNodes(edge?: GraphRelation) {
 .graph-heading :deep(.select-menu) {
   right: auto;
   width: max-content;
-  min-width: 9rem;
-  max-width: 14rem;
+  min-width: 10rem;
+  max-width: min(16rem, 80vw);
 }
 .graph-heading :deep(.select-menu li span) {
   overflow: hidden;
@@ -634,16 +592,9 @@ function relationNodes(edge?: GraphRelation) {
   color: #a69ab9;
   font-size: 13px;
 }
-.graph-search {
-  margin-top: 10px;
-}
-.graph-search input {
-  min-height: 36px;
-  font-size: 12px;
-}
 .graph-card {
   background: white;
-  padding: 12px 0 22px;
+  padding: 6px 0 22px;
   border-radius: 20px;
   --graph-content-height: clamp(320px, 45vh, 460px);
 }

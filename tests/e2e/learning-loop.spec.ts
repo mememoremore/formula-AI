@@ -126,12 +126,12 @@ for (const width of [390, 320, 430, 1440]) {
     await learning.getByLabel('笔记', { exact: true }).fill('先核对直角三角形的条件，再使用公式。')
     await visit(page, '/library')
     await visit(page, '/formulas/' + formula.id)
-    await expect(learning.getByLabel('笔记', { exact: true })).toHaveValue(
+    await expect(learning.getByLabel('笔记', { exact: true })).toHaveText(
       '先核对直角三角形的条件，再使用公式。',
     )
     await page.reload()
     await waitForHydration(page)
-    await expect(learning.getByLabel('笔记', { exact: true })).toHaveValue(
+    await expect(learning.getByLabel('笔记', { exact: true })).toHaveText(
       '先核对直角三角形的条件，再使用公式。',
     )
     const unchanged = (await (
@@ -140,6 +140,31 @@ for (const width of [390, 320, 430, 1440]) {
     expect(unchanged.notes).toBe('')
     await learning.locator('summary').filter({ hasText: '自测问答' }).click()
     await expect(learning.getByLabel('适用条件', { exact: true })).toBeVisible()
+    if (width === 390) {
+      const conditions = learning.getByRole('textbox', { name: '适用条件', exact: true })
+      const insert = learning.getByRole('button', { name: '插入公式', exact: true }).first()
+      await conditions.fill('在条件成立时，可以使用。')
+      await conditions.press('Home')
+      await conditions.press('ArrowRight')
+      await insert.click()
+      await learning.getByRole('button', { name: '插入当前公式', exact: true }).click()
+      await expect(conditions.locator('[data-math-source]')).toHaveCount(1)
+      const nodes = await conditions.evaluate((editor) =>
+        Array.from(editor.childNodes, (node) =>
+          node instanceof HTMLElement ? node.dataset.mathSource : node.textContent,
+        ).filter(Boolean),
+      )
+      expect(nodes[0]).toBe('在')
+      expect(nodes[2]).toBe('条件成立时，可以使用。')
+
+      await insert.click()
+      await learning.getByRole('button', { name: '输入新公式', exact: true }).click()
+      const modal = page.getByRole('dialog', { name: '编辑公式', exact: true })
+      await modal.getByRole('textbox', { name: 'LaTeX', exact: true }).fill('\\frac{a}{b}')
+      await expect(modal.locator('.formula-live-preview .katex')).toBeVisible()
+      await modal.getByRole('button', { name: '保存公式', exact: true }).click()
+      await expect(conditions.locator('[data-math-source]')).toHaveCount(2)
+    }
     await expect(learning.getByLabel('问题 1', { exact: true })).toBeVisible()
     await expect(learning.getByLabel('问题 2', { exact: true })).toHaveCount(0)
     await learning.getByRole('button', { name: '添加问题', exact: true }).click()
@@ -178,6 +203,7 @@ for (const width of [390, 320, 430, 1440]) {
       await page.request.get(`/api/account/formulas/${formula.id}/learning`)
     ).json()) as FormulaLearningView
     expect(Date.parse(scheduled.nextReviewAt!) - Date.now()).toBeGreaterThan(23 * 60 * 60_000)
+    if (width === 390) expect(scheduled.conditions).toContain('$\\frac{a}{b}$')
     expect(scheduled.notes).toBe('')
     await expect(learning.getByText('下次复习', { exact: false })).toHaveCount(0)
     await expect(learning.getByRole('link', { name: '开始复习', exact: true })).toHaveClass(
@@ -272,7 +298,7 @@ for (const width of [390, 320, 430, 1440]) {
     await page.reload()
     await waitForHydration(page)
     const recovered = page.getByRole('region', { name: '学习笔记', exact: true })
-    await expect(recovered.getByLabel('笔记', { exact: true })).toHaveValue(
+    await expect(recovered.getByLabel('笔记', { exact: true })).toHaveText(
       '先核对直角三角形的条件，再使用公式。',
     )
     await recovered.locator('summary').filter({ hasText: '自测问答' }).click()
@@ -311,7 +337,7 @@ for (const width of [390, 320, 430, 1440]) {
     const manualQuestion = recovered.locator('article').filter({ hasText: 'c代表哪一条边？' })
     await expect(manualQuestion.locator('.katex')).toBeVisible()
     await expect(recovered.getByLabel('问题 4', { exact: true })).toHaveCount(0)
-    await expect(recovered.getByLabel('笔记', { exact: true })).toHaveValue('未提交的本地笔记')
+    await expect(recovered.getByLabel('笔记', { exact: true })).toHaveText('未提交的本地笔记')
     const savedPractice = (await (
       await page.request.get(`/api/account/formulas/${formula.id}/learning`)
     ).json()) as FormulaLearningView
@@ -352,6 +378,10 @@ for (const width of [390, 320, 430, 1440]) {
         .getByRole('navigation', { name: '主导航' })
         .getByRole('link', { name: '公式库', exact: true }),
     ).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('region', { name: '我的笔记', exact: true })).toContainText(
+      '先核对直角三角形的条件，再使用公式。',
+    )
+    await page.getByRole('button', { name: '开始做题', exact: true }).click()
     const reviewCard = page.getByRole('article', { name: '复习卡片', exact: true })
     await expect(
       reviewCard.getByText('用公式计算前，变量值应先做什么检查？', { exact: true }),
@@ -441,7 +471,9 @@ for (const width of [390, 320, 430, 1440]) {
     await waitForHydration(page)
     await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
     await page.getByRole('switch', { name: '提前复习未到期卡片' }).check()
-    await expect(page.getByRole('article', { name: '回忆练习', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: '可复习公式' }).getByRole('link', { name: /开始复习/ }),
+    ).toBeVisible()
     const saved = (await (
       await page.request.get(`/api/account/formulas/${formula.id}/learning`)
     ).json()) as FormulaLearningView
@@ -459,7 +491,7 @@ for (const width of [390, 320, 430, 1440]) {
       await otherLearning.getByLabel('笔记', { exact: true }).fill('其他窗口保存的新笔记')
       await otherLearning.getByRole('button', { name: '保存笔记', exact: true }).click()
       await expect(other.getByRole('status').filter({ hasText: /^已保存$/ })).toBeVisible()
-      await expect(currentLearning.getByLabel('笔记', { exact: true })).toHaveValue(
+      await expect(currentLearning.getByLabel('笔记', { exact: true })).toHaveText(
         '其他窗口保存的新笔记',
       )
       await other.close()

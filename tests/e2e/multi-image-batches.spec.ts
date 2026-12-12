@@ -92,7 +92,7 @@ for (const width of [320, 390, 430, 1440])
     }
     await page.getByLabel('移除图片3', { exact: true }).click()
     await expect(page.getByText('已上传', { exact: true })).toHaveCount(2)
-    await page.getByLabel('印刷公式', { exact: true }).check()
+    await expect(page.getByLabel('印刷公式', { exact: true })).toHaveCount(0)
     const posts: MultiImageBatchInput[] = []
     let acceptedId: string | undefined
     await page.route('**/api/account/recognition-batches/multi', async (route) => {
@@ -125,6 +125,7 @@ for (const width of [320, 390, 430, 1440])
       /^\/recognition-batches\/[a-f0-9-]{36}$/.test(url.pathname),
     )
     if (acceptedId) expect(new URL(page.url()).pathname).toBe('/recognition-batches/' + acceptedId)
+    expect(posts[0]).not.toHaveProperty('mode')
     if (width === 390) {
       expect(posts).toHaveLength(2)
       expect(posts[1]).toEqual(posts[0])
@@ -133,7 +134,6 @@ for (const width of [320, 390, 430, 1440])
     const response = await page.request.get('/api/account' + new URL(page.url()).pathname)
     const batch = (await response.json()) as RecognitionBatchState
     expect(batch.processing).toBe('single')
-    expect(batch.mode).toBe('printed')
     expect(batch.images?.map((image) => image.name)).toEqual(['second.png', 'first.png'])
     expect(batch.regions.map((region) => [region.imagePosition, region.width])).toEqual([
       [0, 140],

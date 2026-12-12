@@ -50,7 +50,7 @@ class RecognitionAPITest(unittest.TestCase):
             "/recognize",
             headers={"Authorization": f"Bearer {self.settings.api_key}", "X-Request-Id": "fixture-task"},
             files={"image": ("formula.png", kwargs.get("image", self.image), kwargs.get("mime", "image/png"))},
-            data={"mode": kwargs.get("mode", "printed")},
+            data=kwargs.get("legacy_form"),
         )
 
     def test_ready_and_success(self):
@@ -60,13 +60,15 @@ class RecognitionAPITest(unittest.TestCase):
         self.assertEqual(result.json(), {"requestId": "fixture-task", "latex": r"x^{2}+1", "modelVersion": self.engine.model_version})
 
     def test_unauthorized(self):
-        result = self.client.post("/recognize", files={"image": ("f.png", self.image, "image/png")}, data={"mode": "printed"})
+        result = self.client.post("/recognize", files={"image": ("f.png", self.image, "image/png")})
         self.assertEqual(result.status_code, 401)
 
-    def test_invalid_image_and_mode(self):
+    def test_invalid_image(self):
         self.assertEqual(self.recognize(image=b"invalid").status_code, 422)
-        self.assertEqual(self.recognize(mode="invalid").status_code, 422)
         self.assertEqual(self.recognize(mime="text/plain").status_code, 415)
+
+    def test_previous_clients_can_still_send_mode(self):
+        self.assertEqual(self.recognize(legacy_form={"mode": "printed"}).status_code, 200)
 
     def test_large_body(self):
         self.assertEqual(self.recognize(image=b"x" * (MAX_IMAGE_BYTES + 100_000)).status_code, 413)
@@ -101,7 +103,7 @@ class RecognitionAPITest(unittest.TestCase):
         parent = "00-" + "a" * 32 + "-" + "b" * 16 + "-01"
         output = io.StringIO()
         with patch("app.telemetry.emit_trace") as export, contextlib.redirect_stdout(output):
-            result = self.client.post("/recognize", headers={"Authorization": f"Bearer {self.settings.api_key}", "traceparent": parent, "X-Request-Id": "fixture-task"}, files={"image": ("f.png", self.image, "image/png")}, data={"mode": "printed"})
+            result = self.client.post("/recognize", headers={"Authorization": f"Bearer {self.settings.api_key}", "traceparent": parent, "X-Request-Id": "fixture-task"}, files={"image": ("f.png", self.image, "image/png")})
         self.assertEqual(result.status_code, 200)
         span = export.call_args[0][0]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
         self.assertEqual(span["traceId"], "a" * 32)

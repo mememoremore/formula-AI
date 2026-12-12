@@ -1,16 +1,16 @@
 import type { FormulaLibraryPage } from '../../shared/types/library'
-import type { ConversationPage } from '../../shared/types/tasks'
+import type { RecognitionHistoryPage } from '../../shared/types/tasks'
 
 export interface HomeRecent {
   ownerId: string | null
   formulas: FormulaLibraryPage['items']
-  conversation: ConversationPage['items'][number] | null
-  failed: ('formulas' | 'conversations')[]
+  recognitions: RecognitionHistoryPage['items']
+  failed: ('formulas' | 'recognitions')[]
 }
 export const emptyHomeRecent = (): HomeRecent => ({
   ownerId: null,
   formulas: [],
-  conversation: null,
+  recognitions: [],
   failed: [],
 })
 type HomeRequest = <T>(
@@ -25,20 +25,22 @@ export async function loadHomeRecent(
   signal: AbortSignal,
 ): Promise<HomeRecent> {
   const options = { signal, retry: 0 as const, timeout: 10_000 }
-  const [formulas, conversations] = await Promise.allSettled([
+  const [formulas, recognitions] = await Promise.allSettled([
     request<FormulaLibraryPage>('/api/account/library', options),
-    request<ConversationPage>('/api/account/conversations', options),
+    request<RecognitionHistoryPage>('/api/account/recognitions', options),
   ])
 
   signal.throwIfAborted()
   return {
     ownerId,
     formulas: formulas.status === 'fulfilled' ? formulas.value.items.slice(0, 1) : [],
-    conversation:
-      conversations.status === 'fulfilled' ? (conversations.value.items[0] ?? null) : null,
+    recognitions:
+      recognitions.status === 'fulfilled'
+        ? recognitions.value.items.filter((item) => item.resultState !== 'deleted').slice(0, 10)
+        : [],
     failed: [
       ...(formulas.status === 'rejected' ? ['formulas' as const] : []),
-      ...(conversations.status === 'rejected' ? ['conversations' as const] : []),
+      ...(recognitions.status === 'rejected' ? ['recognitions' as const] : []),
     ],
   }
 }

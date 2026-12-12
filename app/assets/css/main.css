@@ -48,11 +48,17 @@ button {
 }
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
+input:is([type='checkbox'], [type='radio'], [type='range'], [type='file']):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
+}
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  textarea,
+  select
+):focus-visible {
+  outline: 1px solid var(--color-input-focus);
+  outline-offset: -1px;
 }
 h1,
 h2,
@@ -176,8 +182,8 @@ h3 {
   color: var(--color-text);
 }
 .input:focus {
-  border-color: #aaa0e3;
-  box-shadow: 0 0 0 2px #6257e50b;
+  border-color: var(--color-input-focus);
+  outline: none;
 }
 .input::placeholder {
   color: #a1a4b0;
@@ -366,7 +372,7 @@ textarea.input {
   color: #9d97b0;
 }
 .search-field:focus-within {
-  border-color: #aea1df;
+  border-color: var(--color-input-focus);
 }
 .search-field input {
   border: 0;

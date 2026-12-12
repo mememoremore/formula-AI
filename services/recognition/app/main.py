@@ -6,10 +6,10 @@ import logging
 import re
 import threading
 from contextlib import asynccontextmanager
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse
 
@@ -61,7 +61,6 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
     @application.post("/recognize", dependencies=[Depends(authorize)])
     async def recognize(
         image: Annotated[UploadFile, File()],
-        mode: Annotated[Literal["handwritten", "printed"], Form()],
         x_request_id: Annotated[str | None, Header()] = None,
     ):
         request_id = x_request_id or str(uuid4())
@@ -78,7 +77,6 @@ def create_app(settings: Settings | None = None, engine=None) -> FastAPI:
                 if not inference_lock.acquire(blocking=False):
                     raise HTTPException(status_code=503, detail="识别设备忙，请稍后重试。", headers={"Retry-After": "2"})
                 try:
-                    # 两种模式使用同一份权重；是否满足手写质量要求需另做评测。
                     with decode_image(content) as decoded:
                         return validate_latex(application.state.predictor.recognize(decoded))
                 finally:

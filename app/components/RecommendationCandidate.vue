@@ -26,13 +26,26 @@ const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined
     </div>
     <template v-if="formula">
       <div class="candidate-formula"><MathFormula :latex="formula.latex" /></div>
-      <div class="candidate-reason"><ChatMessageContent :content="formula.reason" /></div>
+      <dl class="candidate-notes">
+        <div>
+          <dt>为什么推荐</dt>
+          <dd><ChatMessageContent :content="formula.reason" /></dd>
+        </div>
+        <div>
+          <dt>适用条件</dt>
+          <dd><ChatMessageContent :content="formula.conditions" /></dd>
+        </div>
+      </dl>
     </template>
     <div v-else-if="exercise" class="candidate-prompt">
       <ChatMessageContent :content="exercise.prompt" />
     </div>
-    <div class="candidate-actions">
-      <button type="button" class="text-button" @click="emit('detail')">
+    <div class="candidate-actions" :class="{ 'candidate-actions-paired': formula && !savedId }">
+      <button
+        type="button"
+        :class="formula && !savedId ? 'button button-secondary' : 'text-button'"
+        @click="emit('detail')"
+      >
         {{ formula ? '查看详情' : '查看解析' }}
       </button>
       <NuxtLink v-if="savedId" :to="'/formulas/' + savedId" class="text-button">
@@ -41,7 +54,7 @@ const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined
       <button
         v-else-if="formula"
         type="button"
-        class="button button-primary candidate-save"
+        class="button button-primary"
         :disabled="busy"
         @click="emit('detail')"
       >
@@ -91,14 +104,31 @@ const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined
   font-size: 14px;
   line-height: 1.7;
 }
-.candidate-reason {
+.candidate-notes {
+  margin: 0;
+}
+.candidate-notes > div {
+  display: grid;
+  grid-template-columns: 65px minmax(0, 1fr);
+  align-items: first baseline;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.candidate-notes dt {
+  font-weight: 600;
+}
+.candidate-notes dd {
   display: -webkit-box;
+  margin: 0;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
+}
+.candidate-notes dd :deep(.message-content) {
+  line-height: inherit;
 }
 .candidate-actions {
   display: flex;
@@ -106,9 +136,16 @@ const exercise = computed(() => (isFormulaRecommendation(props.item) ? undefined
   align-items: center;
   gap: 12px;
 }
-.candidate-save {
-  min-height: 42px;
-  padding: 8px 16px;
-  font-size: 14px;
+.candidate-actions-paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+.candidate-actions-paired .button {
+  min-height: 40px;
+  padding: 0 6px;
+  border-radius: 11px;
+  font-size: 13px;
 }
 </style>

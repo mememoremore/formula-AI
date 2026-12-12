@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { message, timestamp } = useToast()
+const props = defineProps<{ scope?: string }>()
+const { message, timestamp } = useToast(props.scope)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(timestamp, () => {
@@ -8,7 +9,10 @@ watch(timestamp, () => {
     message.value = ''
   }, 3500)
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  if (props.scope) message.value = ''
+})
 </script>
 
 <template>

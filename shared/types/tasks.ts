@@ -18,7 +18,6 @@ export interface TaskState {
 export interface RecognitionTaskState extends TaskState {
   resultState?: import('../recognition-result').RecognitionResultState
   fileId: string
-  mode: 'handwritten' | 'printed'
   requestedTitle: string | null
   formulaId: string | null
   isMock: boolean

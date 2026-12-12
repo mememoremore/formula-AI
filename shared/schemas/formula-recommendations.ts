@@ -70,7 +70,7 @@ export function recommendationKey(item: RecommendationItem): string {
 
 export const recommendationOutputSchema = z.strictObject({
   recommendations: z
-    .array(recommendationItemSchema)
+    .array(formulaRecommendationSchema)
     .max(3)
     .refine(
       (items) => new Set(items.map(recommendationKey)).size === items.length,

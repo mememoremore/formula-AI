@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'auth', bottomNav: false, contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading' })
 useHead({ title: '手动创建公式 · 墨析' })
 
 const session = useAccountSession()

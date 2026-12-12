@@ -63,7 +63,6 @@ export function useRecognitionSubmission(
     flow.receipt,
     (value) => {
       if (!value) return
-      draft.mode.value = value.mode
       requestedTitle.value = value.requestedTitle ?? ''
     },
     { immediate: true },
@@ -95,7 +94,6 @@ export function useRecognitionSubmission(
     try {
       const task = await flow.recognize(
         image.file.value,
-        draft.mode.value,
         normalizeOptionalFormulaTitle(requestedTitle.value) ?? undefined,
       )
 
@@ -123,7 +121,6 @@ export function useRecognitionSubmission(
   return {
     ownerId,
     flow,
-    mode: draft.mode,
     draft,
     requestedTitle,
     titleFeedback,

@@ -34,7 +34,6 @@ import { defaultUsageLimits, usageDay } from '../server/database/usage'
 import { cleanupFile } from '../server/resources/cleanup'
 import { InferenceFailure } from '../server/inference/failure'
 import type { RecognitionAdapter } from '../server/services/recognition-adapter'
-import type { RecognitionBatchInput } from '../shared/schemas/recognition-batch'
 import type { RecognitionBatchState } from '../shared/types/recognition-batch'
 import { createTestAuthentication, registerVerifiedTestAccount } from './support/verified-account'
 
@@ -98,7 +97,7 @@ async function owner() {
   return user.id
 }
 
-async function fixture(mode: RecognitionBatchInput['mode'] = 'printed', boxes = regions) {
+async function fixture(boxes = regions) {
   const ownerId = await owner()
   const file = await uploadPrivateImage(db, store, {
     ownerId,
@@ -107,7 +106,7 @@ async function fixture(mode: RecognitionBatchInput['mode'] = 'printed', boxes = 
     mimeType: 'image/png',
     data: png,
   })
-  const input = { requestKey: randomUUID(), fileId: file.id, mode, regions: boxes }
+  const input = { requestKey: randomUUID(), fileId: file.id, regions: boxes }
   const batch = await submitRecognitionBatch(db, boss, limits, ownerId, input)
   return { ownerId, file, input, batch }
 }
@@ -142,7 +141,7 @@ const rejected = (code: number) => (cause: unknown) => {
   return true
 }
 
-test('并发重放同一批次仅创建一组区域与调度，改模式/顺序/坐标返回冲突', async () => {
+test('并发重放同一批次仅创建一组区域与调度，改顺序或坐标返回冲突', async () => {
   const f = await fixture()
   const replay = await Promise.all(
     [db, db2].map((client) => submitRecognitionBatch(client, boss, limits, f.ownerId, f.input)),
@@ -155,7 +154,6 @@ test('并发重放同一批次仅创建一组区域与调度，改模式/顺序/
     1,
   )
   for (const input of [
-    { ...f.input, mode: 'handwritten' },
     { ...f.input, regions: [...regions].reverse() },
     { ...f.input, regions: [{ ...regions[0]!, width: 19 }, regions[1]!] },
   ])
@@ -226,7 +224,7 @@ test('后台只接受一个活动子任务，按顺序裁剪并保留印刷模�
   const firstJob = await take(queues.recognition, f.ownerId)
   await processRecognition(db, boss, store, firstJob, {
     async recognize(input) {
-      assert.equal(input.mode, 'printed')
+      assert.equal('mode' in input, false)
       assert.deepEqual(input.image, await store.get(crop.objectKey))
       return success.recognize(input)
     },
@@ -268,7 +266,7 @@ test('后台只接受一个活动子任务，按顺序裁剪并保留印刷模�
 })
 
 test('双Worker并发处理新旧唤醒时只有当前领取创建任务，任务额度和区域关联唯一', async () => {
-  const f = await fixture('handwritten', [regions[0]!])
+  const f = await fixture([regions[0]!])
   const old = await take(batchQueue, f.ownerId)
   // A stopped/restarted dispatcher has a new durable pointer, while the old process may still be alive.
   await resourceTransaction(db, f.ownerId, async (tx) => {
@@ -348,7 +346,7 @@ test('部分失败继续下一条；单项重试回执幂等，成功公式与�
 })
 
 test('扣额不足时暂停且无孤立子任务，恢复后复用已发布裁剪图并只扣一次', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   const quota = { ...limits, RECOGNITION: 1 }
   await db.dailyUsage.create({
     data: {
@@ -409,7 +407,7 @@ test('停止阻止后续派发但保留已接受任务的结果；继续仅恢�
 })
 
 test('裁剪PUT期间停止，旧领取不得发布引用或接受任务', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   let entered!: () => void
   let release!: () => void
   const writing = new Promise<void>((resolve) => {
@@ -444,7 +442,7 @@ test('裁剪PUT期间停止，旧领取不得发布引用或接受任务', async
 })
 
 test('裁剪发布后Worker退出，新唤醒复用原产物；旧领取不能覆盖后继', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   const old = await take(batchQueue, f.ownerId)
   const work = await prepareBatchTick(db, boss, old)
   assert.ok(work)
@@ -471,7 +469,7 @@ test('裁剪发布后Worker退出，新唤醒复用原产物；旧领取不能�
 })
 
 test('写入响应不确定保留对象与计量，继续操作不能绕过待核对租约', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   const uncertain: PrivateObjectStore = {
     ...store,
     async put(key, data, mime) {
@@ -504,7 +502,7 @@ test('写入响应不确定保留对象与计量，继续操作不能绕过待�
 })
 
 test('未派发原图与已发布裁剪图即使超过宽限期也不能被自动清理', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   await db.storedFile.update({
     where: { id: f.file.id },
     data: { updatedAt: new Date(Date.now() - 8 * 86400000) },
@@ -565,7 +563,6 @@ test('HTTP保留认证、CSRF及严格请求边界，批次回执可刷新且其
   const input = {
     requestKey: randomUUID(),
     fileId: file.id,
-    mode: 'printed',
     regions: [regions[0]!],
   }
   const origin = process.env.NUXT_AUTH_BASE_URL ?? testEnvironment.apiUrl
@@ -592,7 +589,6 @@ test('HTTP保留认证、CSRF及严格请求边界，批次回执可刷新且其
   assert.equal(submitted.status, 202)
   const snapshot = (await submitted.json()) as RecognitionBatchState
   assert.equal(snapshot.status, 'WAITING')
-  assert.equal(snapshot.mode, 'printed')
   assert.equal(snapshot.regions.length, 1)
   assert.equal((await api('/recognition-batches/' + snapshot.id)).status, 200)
   assert.equal((await api('/recognition-batches/' + snapshot.id, b.cookie)).status, 404)
@@ -741,7 +737,7 @@ test('失败项换图幂等且只创建新尝试，旧输入与成功结果保�
   await tick(f.ownerId)
   await processRecognition(db, boss, store, await take(queues.recognition, f.ownerId), {
     async recognize(input) {
-      assert.equal(input.mode, 'printed')
+      assert.equal('mode' in input, false)
       const meta = await sharp(input.image).metadata()
       assert.equal(meta.width, 35)
       return {
@@ -857,7 +853,7 @@ test('换图输入迁移回填历史任务和未派发裁剪，保留旧请求�
 })
 
 test('区域检测按账号和独立频次受限，不创建识别或扣额，源读取可取消', async () => {
-  const f = await fixture('printed', [regions[0]!])
+  const f = await fixture([regions[0]!])
   const foreign = await owner()
   await assert.rejects(
     detectPrivateImageRegions(
@@ -901,7 +897,7 @@ test('区域检测按账号和独立频次受限，不创建识别或扣额，�
     }),
     0,
   )
-  const g = await fixture('printed', [regions[0]!])
+  const g = await fixture([regions[0]!])
   let opened!: () => void
   const started = new Promise<void>((done) => {
     opened = done

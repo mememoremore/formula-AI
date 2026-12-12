@@ -8,11 +8,10 @@ import {
   receiptIdentity,
 } from '../app/utils/recognition-state'
 import type { RecognitionTaskState } from '../shared/types/tasks'
-const receipt = { ownerId: 'owner', fileId: 'file', mode: 'printed' as const, requestKey: 'key' }
+const receipt = { ownerId: 'owner', fileId: 'file', requestKey: 'key' }
 const task: RecognitionTaskState = {
   id: 'task',
   fileId: 'file',
-  mode: 'printed',
   requestedTitle: null,
   status: 'PROCESSING',
   attemptCount: 2,
@@ -24,7 +23,7 @@ const task: RecognitionTaskState = {
 test('恢复信息仅保留任务字段，不持久化图片、URL或额外字段', () => {
   assert.deepEqual(
     parseRecognitionReceipts(
-      JSON.stringify([{ ...receipt, url: 'blob:private', image: 'secret' }]),
+      JSON.stringify([{ ...receipt, mode: 'printed', url: 'blob:private', image: 'secret' }]),
     ),
     [receipt],
   )
@@ -57,7 +56,7 @@ test('恢复数据损坏、重复、过多或类型错误时拒绝使用', () =>
     '{}',
     JSON.stringify([receipt, receipt]),
     JSON.stringify(Array(21).fill(receipt)),
-    ...['fileId', 'ownerId', 'requestKey', 'mode', 'sourceTaskId', 'requestedTitle'].map((key) =>
+    ...['fileId', 'ownerId', 'requestKey', 'sourceTaskId', 'requestedTitle'].map((key) =>
       JSON.stringify([{ ...receipt, [key]: 5 }]),
     ),
   ])
@@ -81,15 +80,15 @@ test('合法后台自动重试可以从处理中回到排队，后续尝试可�
   assert.equal(acceptRecognitionSnapshot(queued, next), next)
   assert.equal(acceptRecognitionSnapshot(undefined, task), task)
 })
-test('不能把其他任务、文件或模式的响应混入当前任务', () => {
-  for (const change of [{ id: 'other' }, { fileId: 'other' }, { mode: 'handwritten' as const }])
+test('不能把其他任务或文件的响应混入当前任务', () => {
+  for (const change of [{ id: 'other' }, { fileId: 'other' }])
     assert.throws(() => acceptRecognitionSnapshot(task, { ...task, ...change }), /不匹配/)
 })
 test('识别缓存规则覆盖历史前缀、首页及账号额度而不清理游客或无关对话', () => {
   for (const key of ['account-history', 'account-history-owner'])
     assert.ok(recognitionInvalidates(key, 'submitted'))
   assert.ok(recognitionInvalidates('account-usage-owner', 'submitted'))
-  assert.equal(recognitionInvalidates('home-recent', 'submitted'), false)
+  assert.equal(recognitionInvalidates('home-recent', 'submitted'), true)
   for (const key of ['home-recent', 'account-library-library-owner', 'account-categories'])
     assert.ok(recognitionInvalidates(key, 'completed'))
   assert.equal(recognitionInvalidates('account-usage-owner', 'changed'), false)

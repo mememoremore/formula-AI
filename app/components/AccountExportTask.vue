@@ -12,6 +12,7 @@ import { workspaceFeedback } from '~/utils/workspace-feedback'
 
 const accountFetch = useAccountFetch()
 const props = defineProps<{ id: string; ownerId: string }>()
+const downloadIntent = useExportDownloadIntent()
 const fetcher = useAccountFetch(),
   session = useAccountSession()
 let disposed = false,
@@ -47,6 +48,9 @@ const request = useTaskPolling<ExportTaskState>(
 const { data: task, error, status, refresh } = request
 const errorCode = computed(() => (error.value as { statusCode?: number } | null)?.statusCode)
 const downloadPath = computed(() => (task.value ? exportDownloadPath(task.value) : null))
+const shouldAutoDownload = computed(
+  () => downloadIntent.value?.ownerId === props.ownerId && downloadIntent.value.taskId === props.id,
+)
 
 watch(
   task,
@@ -66,6 +70,20 @@ onMounted(() => {
   } catch {
     feedback.value = '无法读取上次提交记录。为避免重复导出，暂不提交；请先在原会话确认任务。'
   }
+
+  watch(
+    [shouldAutoDownload, task, downloadPath, error],
+    ([requested, value, path, readError]) => {
+      if (!requested || !current()) return
+
+      if (value?.status === 'FAILED') downloadIntent.value = null
+      else if (path && !readError) {
+        downloadIntent.value = null
+        void download()
+      }
+    },
+    { immediate: true },
+  )
 })
 
 async function retry() {
@@ -116,6 +134,7 @@ async function retry() {
     } catch {
       /* 已确认结果仍可安全打开。 */
     }
+    if (next.status !== 'FAILED') downloadIntent.value = { ownerId: props.ownerId, taskId: next.id }
     clearNuxtData(usageInvalidated)
     await navigateTo('/exports/' + encodeURIComponent(next.id), { replace: true })
   } catch (cause) {
@@ -173,6 +192,7 @@ async function download() {
 }
 
 onScopeDispose(() => {
+  if (shouldAutoDownload.value) downloadIntent.value = null
   disposed = true
   controller.abort()
   for (const url of objectUrls) URL.revokeObjectURL(url)

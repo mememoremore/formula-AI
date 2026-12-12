@@ -1,7 +1,6 @@
-import type { RouteLocationNormalized } from 'vue-router'
-import auth from './auth'
+import { safeReturnPath } from '#shared/navigation'
 
-export default defineNuxtRouteMiddleware(async (to, from) => {
+export default defineNuxtRouteMiddleware(async (to) => {
   if (!to.matched.length || to.path === '/login') return
   if (to.path.startsWith('/result/')) return navigateTo('/library', { replace: true })
   if (to.query.space === 'demo') {
@@ -12,5 +11,22 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     if (to.path.startsWith('/ai')) delete query.formulaId
     return navigateTo({ path: to.path, query, hash: to.hash }, { replace: true })
   }
-  return auth(to as RouteLocationNormalized, from as RouteLocationNormalized)
+
+  const session = useAccountSession()
+
+  await session.refresh()
+
+  if (session.error.value) {
+    throw createError({
+      statusCode: 503,
+      message: '账号服务暂时无法连接，请稍后重试。',
+      fatal: true,
+    })
+  }
+  if (session.data.value?.user) return
+
+  return navigateTo(
+    { path: '/login', query: { redirect: safeReturnPath(to.fullPath) } },
+    { replace: true },
+  )
 })

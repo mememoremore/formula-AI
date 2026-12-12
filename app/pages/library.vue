@@ -3,7 +3,6 @@ import { libraryView } from '#shared/navigation'
 
 definePageMeta({
   contentWidth: 'workspace',
-  middleware: 'auth',
   alias: ['/account/library', '/account/favorites', '/account/history', '/favorites', '/history'],
 })
 useHead({ title: '我的公式库 · 墨析' })
@@ -19,7 +18,6 @@ await useAccountSession()
   <header class="library-hero">
     <h1>我的公式库</h1>
     <div class="library-actions">
-      <NuxtLink class="text-button" to="/review">复习</NuxtLink>
       <NuxtLink class="text-button library-create-link" to="/formulas/new">
         <AppIcon name="plus" :size="16" />
         创建公式
@@ -39,23 +37,26 @@ await useAccountSession()
     <LibrarySearch v-model="query" @search="search" />
     <KnowledgeGraphEntry />
     <LibraryViews />
-    <template v-if="libraryView(route.query.view) === 'recent'">
-      <NuxtLink to="/recognition-batches" class="text-button">查看多公式识别批次</NuxtLink>
+    <div class="library-content">
       <AccountHistory
+        v-if="libraryView(route.query.view) === 'recent'"
         :key="account.user.id + ':' + String(route.query.q || '')"
         :owner-id="account.user.id"
         :query="typeof route.query.q === 'string' ? route.query.q : ''"
       />
-    </template>
-    <AccountLibrary
-      v-else
-      :key="account.user.id + ':' + libraryView(route.query.view)"
-      :kind="libraryView(route.query.view) === 'favorites' ? 'favorites' : 'library'"
-      :owner-id="account.user.id"
-    />
+      <AccountLibrary
+        v-else
+        :key="account.user.id + ':' + libraryView(route.query.view)"
+        :kind="libraryView(route.query.view) === 'favorites' ? 'favorites' : 'library'"
+        :owner-id="account.user.id"
+      />
+    </div>
   </template>
 </template>
 <style scoped>
+.library-content {
+  margin-top: 6px;
+}
 .library-brand :deep(a) {
   min-height: var(--control-hit-area);
 }

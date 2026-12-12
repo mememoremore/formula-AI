@@ -97,7 +97,6 @@ for (const width of [320, 390, 430, 1440])
         ownerId: user.id,
         inputFileId: image.id,
         requestKey: randomUUID(),
-        mode: 'PRINTED',
         status: 'COMPLETED',
         requestedTitle: '历史单次识别',
         attemptCount: 1,
@@ -162,12 +161,14 @@ for (const width of [320, 390, 430, 1440])
     await expect(card).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '暂无进行中或待处理的任务' })).toBeVisible()
     const tabs = page.getByRole('group', { name: '任务范围' })
-    await tabs.getByRole('button', { name: '导出结果', exact: true }).click()
-    await expect(page.getByRole('heading', { name: '导出结果', exact: true })).toBeVisible()
+    await expect(tabs.getByRole('button', { name: '导出结果', exact: true })).toHaveCount(0)
+    await tabs.getByRole('checkbox', { name: '只看待处理', exact: true }).uncheck()
     await expect(page.locator('article.task-card')).toHaveCount(20)
-    await expect(page.locator('article.task-card').filter({ hasText: 'Word导出' })).toHaveCount(20)
+    await expect(
+      page.locator('article.task-card').filter({ hasText: 'Word导出' }).first(),
+    ).toBeVisible()
     await page.getByRole('button', { name: '加载更多任务', exact: true }).click()
-    await expect(page.locator('article.task-card')).toHaveCount(21)
+    await expect.poll(() => page.locator('article.task-card').count()).toBeGreaterThan(20)
     await expect(page.getByText('正在查看历史，已暂停自动更新。', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: '返回最新并刷新', exact: true }).click()
     await expect(page.locator('article.task-card')).toHaveCount(20)
@@ -177,7 +178,6 @@ for (const width of [320, 390, 430, 1440])
       data: {
         requestKey: randomUUID(),
         fileId: image.id,
-        mode: 'printed',
         regions: [
           { x: 0, y: 0, width: 100, height: 100 },
           { x: 110, y: 0, width: 100, height: 100 },

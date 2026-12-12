@@ -41,10 +41,14 @@ test('only a bounded valid submission can be restored from storage', () => {
   const body = {
     requestKey: id,
     fileId: id,
-    mode: 'printed',
     regions: [{ x: 0, y: 0, width: 10, height: 10 }],
   }
   expect(readBatchReceipt(JSON.stringify(body))).toEqual(body)
+  for (const mode of ['handwritten', 'printed']) {
+    expect(readBatchReceipt(JSON.stringify({ ...body, mode }))).toEqual(body)
+    expect(() => readBatchReceipt(JSON.stringify({ ...body, mode, ownerId: id }))).toThrow()
+  }
+  expect(() => readBatchReceipt(JSON.stringify({ ...body, mode: 'unknown' }))).toThrow()
   expect(readBatchReceipt(null)).toBeNull()
   expect(() => readBatchReceipt(JSON.stringify({ ...body, regions: [] }))).toThrow()
   expect(() =>

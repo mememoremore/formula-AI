@@ -58,7 +58,7 @@ async function reconfirm(formula: RelationFormula) {
         </article>
         <p v-if="data && !data.items.length && !open" class="muted relations-empty">暂无关联公式</p>
         <button
-          class="button button-white"
+          :class="['button', open ? 'button-white' : 'button-primary']"
           :disabled="busy || !data || data.items.length >= 20"
           @click="open = !open"
         >

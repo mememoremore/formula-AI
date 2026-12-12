@@ -6,7 +6,6 @@ const id = z.string().regex(resourceIdPattern)
 export const recognitionTaskInputSchema = z.object({
   fileId: id,
   requestKey: id,
-  mode: z.enum(['handwritten', 'printed']),
   requestedTitle: z
     .string()
     .nullish()

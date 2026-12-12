@@ -11,7 +11,7 @@ import {
 import type { RecognitionTaskState } from '../../shared/types/tasks'
 interface State {
   uploads: string[]
-  submissions: { key: string; mode: string; fileId: string }[]
+  submissions: { key: string; hasMode: boolean; fileId: string }[]
   files: Map<string, string>
   tasks: Map<string, RecognitionTaskState>
   lostUpload: boolean
@@ -102,11 +102,14 @@ export async function recognitionFixture(event: H3Event) {
   if (path === '/api/account/recognitions' && event.method === 'POST') {
     const body = await readBody<{
       fileId: string
-      mode: 'handwritten' | 'printed'
       requestKey: string
       requestedTitle?: string
     }>(event)
-    state.submissions.push({ key: body.requestKey, mode: body.mode, fileId: body.fileId })
+    state.submissions.push({
+      key: body.requestKey,
+      hasMode: Object.hasOwn(body, 'mode'),
+      fileId: body.fileId,
+    })
     if (mode === 'quota') throw createError({ statusCode: 429, message: '今日识别次数已用完。' })
     if (mode === 'unavailable')
       throw createError({ statusCode: 503, message: '识别服务暂时不可用' })
@@ -116,7 +119,6 @@ export async function recognitionFixture(event: H3Event) {
       task = {
         id: 'r7-t' + (state.tasks.size + 1),
         fileId: body.fileId,
-        mode: body.mode,
         requestedTitle: body.requestedTitle?.trim() || null,
         status: 'QUEUED',
         attemptCount: 0,
@@ -156,7 +158,7 @@ export async function recognitionFixture(event: H3Event) {
       attemptCount = state.reads === 1 ? 2 : 1
     }
     return {
-      ...(saved ?? { id, fileId: 'r7-image-1', mode: 'handwritten', maxAttempts: 3, isMock: true }),
+      ...(saved ?? { id, fileId: 'r7-image-1', maxAttempts: 3, isMock: true }),
       status,
       attemptCount,
       errorMessage:

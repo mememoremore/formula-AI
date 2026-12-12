@@ -14,6 +14,10 @@ export function filledLearningQuestions(questions: LearningQuestion[]) {
   return questions.filter((item) => item.question.trim() || item.answer.trim())
 }
 
+export function reviewableLearningQuestions(questions: LearningQuestion[]) {
+  return questions.filter((item) => item.question.trim() && (item.answer.trim() || item.choice))
+}
+
 export function learningSaveInput(draft: LearningInput): LearningInput {
   return { ...draft, questions: filledLearningQuestions(draft.questions) }
 }

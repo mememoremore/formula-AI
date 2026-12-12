@@ -2,9 +2,8 @@
 import { displayFormulaTitle } from '#shared/formula-title'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
 
-definePageMeta({ middleware: 'auth', contentWidth: 'reading' })
+definePageMeta({ contentWidth: 'reading' })
 useHead({ title: '学习笔记 · 墨析' })
-await useAccountSession()
 
 const owner = useAccountQueryOwner()
 const fetcher = useAccountFetch()

@@ -37,11 +37,6 @@ enum ResourceLeaseStatus {
   RELEASED
 }
 
-enum RecognitionMode {
-  HANDWRITTEN
-  PRINTED
-}
-
 enum RecognitionStatus {
   QUEUED
   PROCESSING
@@ -252,7 +247,6 @@ model RecognitionTask {
   inputFileId      String            @db.Uuid
   requestKey       String            @db.VarChar(100)
   requestedTitle   String?           @db.VarChar(100)
-  mode             RecognitionMode
   status           RecognitionStatus @default(QUEUED)
   attemptCount     Int               @default(0)
   maxAttempts      Int               @default(3)
@@ -589,7 +583,6 @@ model RecognitionBatch {
   inputFileId      String                     @db.Uuid
   requestKey       String                     @db.VarChar(100)
   requestHash      String                     @db.Char(64)
-  mode             RecognitionMode
   status           RecognitionBatchStatus     @default(WAITING)
   revision         Int                        @default(0)
   queueJobId       String?                    @unique @db.Uuid

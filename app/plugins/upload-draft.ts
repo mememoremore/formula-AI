@@ -1,4 +1,3 @@
-import type { RecognitionMode } from '#shared/types/api'
 import type { UploadedImage } from '#shared/types/workspace'
 import {
   parseRecognitionReceipts,
@@ -11,7 +10,6 @@ import {
 export default defineNuxtPlugin(() => {
   const originalFile = shallowRef<File | null>(null)
   const file = shallowRef<File | null>(null),
-    mode = ref<RecognitionMode>('handwritten'),
     ownerId = ref<string | null>(null)
   const transfer = shallowRef<{
     file: File
@@ -72,7 +70,6 @@ export default defineNuxtPlugin(() => {
     if (ownerId.value && ownerId.value !== id) {
       file.value = null
       originalFile.value = null
-      mode.value = 'handwritten'
       ownerId.value = null
       useUploadPreview().replacePreview(null)
     }
@@ -86,7 +83,6 @@ export default defineNuxtPlugin(() => {
     confirmedOwner = null
     file.value = null
     originalFile.value = null
-    mode.value = 'handwritten'
     ownerId.value = null
     receipts.value = []
     useUploadPreview().replacePreview(null)
@@ -118,7 +114,6 @@ export default defineNuxtPlugin(() => {
       uploadDraft: {
         file,
         originalFile,
-        mode,
         ownerId,
         transfer,
         receipts,

@@ -129,7 +129,6 @@ for (const width of [390, 320, 430, 1440])
       status: 'FINISHED',
       fileId: randomUUID(),
       image: { width: 2, height: 1, name: '公式.png' },
-      mode: 'printed',
       blockedCode: null,
       createdAt: new Date().toISOString(),
       regions: formulas.map((formula, position) => ({

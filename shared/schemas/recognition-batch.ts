@@ -13,7 +13,6 @@ export const recognitionBatchInputSchema = z
   .strictObject({
     requestKey: id,
     fileId: id,
-    mode: z.enum(['handwritten', 'printed']),
     regions: z.array(recognitionRegionSchema).min(1).max(20),
   })
   .refine(
@@ -38,13 +37,11 @@ export const multiImageBatchInputSchema = z
   .discriminatedUnion('processing', [
     z.strictObject({
       requestKey: id,
-      mode: z.enum(['handwritten', 'printed']),
       processing: z.literal('single'),
       images: z.array(fileReference).min(1).max(10),
     }),
     z.strictObject({
       requestKey: id,
-      mode: z.enum(['handwritten', 'printed']),
       processing: z.literal('multiple'),
       images: z.array(multipleImage).min(1).max(10),
     }),

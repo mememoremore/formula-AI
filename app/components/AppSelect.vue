@@ -5,10 +5,14 @@ const model = defineModel<T>({ required: true })
 const props = defineProps<{
   label: string
   disabled: boolean
+  editable?: { id: string; placeholder?: string; maxlength?: number }
   options: readonly { value: T; label: string }[]
 }>()
 
+const emit = defineEmits<{ textInput: [value: string] }>()
+
 const picker = ref<HTMLElement>()
+const input = ref<HTMLInputElement>()
 const trigger = ref<HTMLButtonElement>()
 const open = ref(false)
 const activeIndex = ref(0)
@@ -18,21 +22,34 @@ const selectedIndex = computed(() =>
 )
 
 function show() {
-  if (props.disabled) return
-  activeIndex.value = selectedIndex.value
+  if (props.disabled || !props.options.length) return
+  activeIndex.value = Math.max(0, selectedIndex.value)
   open.value = true
 }
 
 async function choose(index: number) {
-  if (props.disabled) return
-  model.value = props.options[index]!.value
+  const option = props.options[index]
+
+  if (props.disabled || !option) return
+  model.value = option.value
   open.value = false
   await nextTick()
-  trigger.value?.focus()
+
+  const target = input.value ?? trigger.value
+
+  target?.focus()
+}
+
+function onTextInput(event: Event) {
+  open.value = false
+  emit('textInput', (event.target as HTMLInputElement).value)
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (props.disabled) return
+  if (props.disabled || event.isComposing) return
+
+  const typing = event.currentTarget === input.value
+
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     if (!open.value) show()
@@ -40,11 +57,11 @@ function onKeydown(event: KeyboardEvent) {
       activeIndex.value =
         (activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + props.options.length) %
         props.options.length
-  } else if (event.key === 'Home' || event.key === 'End') {
+  } else if (!typing && (event.key === 'Home' || event.key === 'End')) {
     event.preventDefault()
     show()
     activeIndex.value = event.key === 'Home' ? 0 : props.options.length - 1
-  } else if (event.key === 'Enter' || event.key === ' ') {
+  } else if ((event.key === 'Enter' && (!typing || open.value)) || (event.key === ' ' && !typing)) {
     event.preventDefault()
     if (open.value) void choose(activeIndex.value)
     else show()
@@ -75,7 +92,39 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOutside))
 </script>
 <template>
   <div ref="picker" class="select-select" @focusout="closeOnBlur">
+    <template v-if="editable">
+      <input
+        :id="editable.id"
+        ref="input"
+        class="input select-input"
+        role="combobox"
+        :value="model"
+        :placeholder="editable.placeholder"
+        :maxlength="editable.maxlength"
+        :disabled="disabled"
+        :aria-expanded="open"
+        :aria-controls="open ? listId : undefined"
+        :aria-activedescendant="open ? listId + '-' + activeIndex : undefined"
+        @input="onTextInput"
+        @keydown="onKeydown"
+      />
+      <button
+        ref="trigger"
+        type="button"
+        class="select-toggle"
+        :aria-label="label"
+        aria-haspopup="listbox"
+        :aria-expanded="open"
+        :aria-controls="open ? listId : undefined"
+        :disabled="disabled"
+        @keydown="onKeydown"
+        @click="open ? (open = false) : show()"
+      >
+        <AppIcon name="chevron" :size="15" />
+      </button>
+    </template>
     <button
+      v-else
       ref="trigger"
       type="button"
       class="select-trigger"
@@ -133,11 +182,47 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOutside))
   transform: rotate(90deg);
 }
 .select-trigger[aria-expanded='true'] {
-  border-color: var(--color-primary);
+  border-color: var(--color-input-focus);
 }
 .select-trigger:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline: 1px solid var(--color-input-focus);
+  outline-offset: -1px;
+}
+.select-input {
+  min-height: 44px;
+  padding: 9px 48px 9px 11px;
+  border-radius: 10px;
+}
+.select-input::placeholder {
+  font-size: 13px;
+}
+.select-toggle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.select-toggle:focus-visible {
+  outline: 1px solid var(--color-input-focus);
+  outline-offset: -3px;
+}
+.select-toggle[aria-expanded='true'] .app-icon {
+  transform: rotate(90deg);
+}
+@media (pointer: coarse) {
+  .select-input {
+    font-size: 16px;
+  }
+  .select-input::placeholder {
+    font-size: 14px;
+  }
 }
 .select-menu {
   position: absolute;
@@ -168,6 +253,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOutside))
 }
 .select-menu li.active {
   background: var(--color-primary-soft);
+}
+@media (pointer: coarse) {
+  .select-menu li {
+    min-height: 44px;
+  }
 }
 .select-menu li[aria-selected='true'] {
   color: var(--color-primary);

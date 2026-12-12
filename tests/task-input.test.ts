@@ -26,33 +26,35 @@ test('recognition accepts missing/null/blank title, normalizes once and preserve
       parseRecognitionTaskInput({
         fileId: id,
         requestKey: id,
-        mode: 'printed',
         requestedTitle,
         extra: 1,
       }),
-    ).toEqual({ fileId: id, requestKey: id, mode: 'printed', requestedTitle: null })
+    ).toEqual({ fileId: id, requestKey: id, requestedTitle: null })
   expect(
     parseRecognitionTaskInput({
       fileId: id,
       requestKey: id,
-      mode: 'handwritten',
       requestedTitle: ' '.repeat(120) + '名称 ',
     }).requestedTitle,
   ).toBe('名称')
 })
-test('recognition rejects invalid modes, missing identifiers and title control/UTF-16 bounds', () => {
-  const base = { fileId: id, requestKey: id, mode: 'printed' }
+test('recognition accepts mode-free input and rejects missing identifiers and title control/UTF-16 bounds', () => {
+  expect(parseRecognitionTaskInput({ fileId: id, requestKey: id })).toEqual({
+    fileId: id,
+    requestKey: id,
+    requestedTitle: null,
+  })
+  const base = { fileId: id, requestKey: id }
   for (const input of [
     null,
     [],
     {},
-    { ...base, mode: 'PRINTED' },
     { ...base, fileId: 'bad' },
     { ...base, requestedTitle: 123 },
     { ...base, requestedTitle: 'x\0' },
     { ...base, requestedTitle: '😀'.repeat(51) },
   ])
-    rejected(() => parseRecognitionTaskInput(input), '图片、识别模式、公式名称或请求编号无效。')
+    rejected(() => parseRecognitionTaskInput(input), '图片、公式名称或请求编号无效。')
 })
 test('conversation requires an explicit null or ID; questions keep raw whitespace and limits', () => {
   expect(parseConversationInput({ requestKey: id, formulaVersionId: null, extra: 1 })).toEqual({

@@ -1,4 +1,3 @@
-import type { RecognitionMode } from '#shared/types/api'
 import type { RecognitionTaskState } from '#shared/types/tasks'
 import type { UploadedImage } from '#shared/types/workspace'
 import type { RecognitionReceipt } from '~/utils/recognition-state'
@@ -41,7 +40,6 @@ export function useAccountRecognition(ownerId: Ref<string | undefined>) {
         method: 'POST',
         body: {
           fileId: value.fileId,
-          mode: value.mode,
           requestKey: value.requestKey,
           requestedTitle: value.requestedTitle ?? null,
         },
@@ -64,7 +62,7 @@ export function useAccountRecognition(ownerId: Ref<string | undefined>) {
     }
   }
 
-  async function recognize(file: File | null, mode: RecognitionMode, requestedTitle?: string) {
+  async function recognize(file: File | null, requestedTitle?: string) {
     const owner = ownerId.value
 
     if (!owner || controller || disposed) throw new Error('当前不能提交')
@@ -129,7 +127,6 @@ export function useAccountRecognition(ownerId: Ref<string | undefined>) {
         {
           ownerId: owner,
           fileId: transfer.image.id,
-          mode,
           requestKey: crypto.randomUUID(),
           ...(requestedTitle ? { requestedTitle } : {}),
         },
@@ -169,7 +166,6 @@ export function useAccountRecognition(ownerId: Ref<string | undefined>) {
         retryReceipt(task.id) ?? {
           ownerId: owner,
           fileId: task.fileId,
-          mode: task.mode,
           ...(task.requestedTitle ? { requestedTitle: task.requestedTitle } : {}),
           requestKey: crypto.randomUUID(),
           sourceTaskId: task.id,

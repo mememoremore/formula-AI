@@ -299,13 +299,11 @@ test('图片只允许本人读取，存储桶不允许匿名读取对象', async
   assert.equal(anonymous.status, 403)
   const invalid = await api('/api/account/recognitions', cookieA, {
     fileId: imageB.id,
-    mode: 'handwritten',
     requestKey: randomUUID(),
   })
   assert.equal(invalid.status, 404)
   const ownB = await api('/api/account/recognitions', cookieB, {
     fileId: imageB.id,
-    mode: 'printed',
     requestKey: randomUUID(),
   })
   assert.equal(ownB.status, 202)
@@ -317,7 +315,6 @@ test('图片只允许本人读取，存储桶不允许匿名读取对象', async
 test('模拟识别原子保存任务、公式和原始版本，并明确标记 isMock', async () => {
   const response = await api('/api/account/recognitions', cookieA, {
     fileId: imageA.id,
-    mode: 'handwritten',
     requestKey: randomUUID(),
     ownerId: testOwners[1],
   })
@@ -340,9 +337,9 @@ test('模拟识别原子保存任务、公式和原始版本，并明确标记 i
   assert.equal(original.image?.id, imageA.id)
 })
 
-test('并发重放同一识别请求只生成一条结果，模式变化不能复用请求键', async () => {
+test('并发重放同一识别请求只生成一条结果，换图不能复用请求键', async () => {
   const requestKey = randomUUID()
-  const body = { fileId: imageA.id, mode: 'handwritten', requestKey }
+  const body = { fileId: imageA.id, requestKey }
   const responses = await Promise.all([
     api('/api/account/recognitions', cookieA, body),
     api('/api/account/recognitions', cookieA, body),
@@ -360,7 +357,7 @@ test('并发重放同一识别请求只生成一条结果，模式变化不能�
   assert.equal(await db.formula.count({ where: { recognitionTaskId: completed.taskId } }), 1)
   assert.equal(await db.recognitionTask.count({ where: { ownerId: testOwners[0], requestKey } }), 1)
   assert.equal(
-    (await api('/api/account/recognitions', cookieA, { ...body, mode: 'printed' })).status,
+    (await api('/api/account/recognitions', cookieA, { ...body, fileId: randomUUID() })).status,
     409,
   )
 })
@@ -384,7 +381,6 @@ test('其他用户不能读取公式或追加版本，未登录不能上传和�
     (
       await api('/api/account/recognitions', '', {
         fileId: imageA.id,
-        mode: 'handwritten',
         requestKey: randomUUID(),
       })
     ).status,
@@ -663,7 +659,7 @@ test('存储写入结果不确定时不产生 READY，保留计量并禁止盲�
 })
 
 test('跨站写请求及不完整的版本参数被拒绝，不修改既有记录', async () => {
-  const body = { fileId: imageA.id, mode: 'handwritten', requestKey: randomUUID() }
+  const body = { fileId: imageA.id, requestKey: randomUUID() }
   assert.equal(
     (await api('/api/account/recognitions', cookieA, body, { origin: 'https://untrusted.invalid' }))
       .status,

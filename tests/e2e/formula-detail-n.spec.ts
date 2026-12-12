@@ -74,7 +74,7 @@ test('N 版公式详情的同式、领域解释和看图纠错 / 390px', async (
   const explainPath = '/api/account/formulas/' + original.formula.id + '/explanations'
   const domain = page.getByLabel('解释领域（选填）', { exact: true })
   const presets = page.getByLabel('选择常用解释领域')
-  const mathPreset = page.getByRole('button', { name: '数学', exact: true })
+  const mathPreset = page.getByRole('option', { name: '数学', exact: true })
   await domain.fill('数学·运动模型')
   await expect(domain).toHaveValue('数学·运动模型')
   await presets.click()
@@ -142,7 +142,6 @@ test('N 版公式详情的同式、领域解释和看图纠错 / 390px', async (
       ownerId: user.id,
       requestKey: randomUUID(),
       inputFileId: image.id,
-      mode: 'PRINTED',
       status: 'COMPLETED',
       attemptCount: 1,
       createdAt: new Date(Date.now() - 1000),

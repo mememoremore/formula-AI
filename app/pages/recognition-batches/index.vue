@@ -2,7 +2,7 @@
 import MultiImageBatchForm from '~/components/MultiImageBatchForm.vue'
 import SingleImageBatchForm from '~/components/SingleImageBatchForm.vue'
 
-definePageMeta({ middleware: 'auth', contentWidth: 'reading' })
+definePageMeta({ contentWidth: 'reading' })
 useHead({ title: '批量识别 · 墨析' })
 
 const route = useRoute()
@@ -11,10 +11,8 @@ const session = useAccountSession()
 
 await session
 
-const { data: account, error, status } = session
-const owner = computed(() =>
-  status.value === 'success' && !error.value ? account.value?.user?.id : undefined,
-)
+const { data: account, error } = session
+const owner = computed(() => account.value?.user?.id)
 const mode = computed(() => (route.query.mode === 'multi' ? 'multi' : 'single'))
 
 function selectMode(value: 'single' | 'multi') {

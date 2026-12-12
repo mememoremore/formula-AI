@@ -22,11 +22,10 @@ const draftItemSchema = z.strictObject({
   uncertain: z.boolean(),
 })
 const preparationSchema = z
-  .strictObject({
+  .object({
     version: z.literal(1),
     ownerId: z.string().regex(resourceIdPattern),
     kind: z.enum(['single', 'multi']),
-    mode: z.enum(['handwritten', 'printed']),
     processing: z.enum(['single', 'multiple']),
     savedAt: z.number().int().min(0),
     items: z.array(draftItemSchema).min(1).max(10),

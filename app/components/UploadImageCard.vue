@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IMAGE_UPLOAD_HINT } from '#shared/image-upload'
 import type { UploadPreview } from '~/composables/useUploadPreview'
 
 defineProps<{
@@ -7,7 +8,7 @@ defineProps<{
   disabled: boolean
   source: 'camera' | 'image'
   selectionLabel?: string
-  selectionHint?: string
+  selectionNote?: string
   hideTip?: boolean
 }>()
 defineEmits<{ choose: []; remove: [] }>()
@@ -27,7 +28,8 @@ defineEmits<{ choose: []; remove: [] }>()
               : (selectionLabel ?? (source === 'camera' ? '拍摄你的公式' : '选择一张公式图片'))
           }}
         </strong>
-        <span>{{ selectionHint ?? 'JPG / PNG · 最大 10MB · 2000 万像素' }}</span>
+        <span class="upload-hint">{{ IMAGE_UPLOAD_HINT }}</span>
+        <span v-if="selectionNote" class="upload-hint">{{ selectionNote }}</span>
       </template>
     </button>
     <div v-if="preview" class="preview-meta">
@@ -68,7 +70,7 @@ defineEmits<{ choose: []; remove: [] }>()
   font-size: 16px;
   line-height: 1.7;
 }
-.upload-zone > span:last-child,
+.upload-hint,
 .image-tip {
   font-size: 12px;
   line-height: 1.8;
@@ -85,6 +87,7 @@ defineEmits<{ choose: []; remove: [] }>()
 }
 .image-tip {
   margin-top: 10px;
+  text-align: center;
 }
 .preview-meta {
   margin-top: 14px;

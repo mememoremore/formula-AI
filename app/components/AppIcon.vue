@@ -49,6 +49,7 @@ const icons = {
   home: House,
   compass: Compass,
   book: BookOpen,
+  review: BookOpen,
   sparkles: Sparkles,
   filter: SlidersHorizontal,
   stop: Square,
@@ -95,8 +96,27 @@ withDefaults(defineProps<{ name: keyof typeof icons; size?: number }>(), { size:
 </script>
 
 <template>
+  <svg
+    v-if="name === 'review'"
+    :width="size"
+    :height="size"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class="app-icon"
+    aria-hidden="true"
+  >
+    <path
+      d="M7 3.5H4.5a2 2 0 0 0-2 2V19a1.5 1.5 0 0 1 1.5-1.5h4c1.5 0 2.5.5 4 1.5 1.5-1 2.5-1.5 4-1.5h4a1.5 1.5 0 0 1 1.5 1.5v-8M12 11v8"
+    />
+    <path d="M12.5 6a4.5 4.5 0 1 1 1 3.5M12.5 2.5V6H16" />
+  </svg>
   <component
     :is="icons[name]"
+    v-else
     :size="size"
     :stroke-width="1.7"
     class="app-icon"

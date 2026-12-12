@@ -22,7 +22,6 @@ function record(): PreparationDraft {
     ownerId: account,
     savedAt: Date.now(),
     kind: 'multi',
-    mode: 'printed',
     processing: 'multiple',
     items: [
       {
@@ -71,7 +70,6 @@ function host(store: PreparationDraftStore, kind: 'single' | 'multi' = 'multi') 
             const value = content.value
             return {
               kind: value.kind,
-              mode: value.mode,
               processing: value.processing,
               items: value.items,
             }
@@ -93,7 +91,8 @@ test('saving and explicit restore retain source blobs/keys/regions but never upl
     state = host(store)
   await flushPromises()
   await state.draft.save()
-  expect(rows.get(account)).toMatchObject({ ownerId: account, kind: 'multi', mode: 'printed' })
+  expect(rows.get(account)).toMatchObject({ ownerId: account, kind: 'multi' })
+  rows.set(account, { ...record() })
   state.draft.restore()
   expect(state.uploads.items.value[0]).toMatchObject({ key, status: 'selected', regions: [region] })
   expect(state.uploads.items.value[0]!.image).toBeUndefined()

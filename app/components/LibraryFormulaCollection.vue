@@ -86,31 +86,27 @@ async function confirm() {
 }
 </script>
 <template>
-  <div class="management-heading">
-    <h2 v-if="managing" aria-live="polite">已选 {{ selected.length }} 项</h2>
-    <h2 v-else>{{ heading }}</h2>
-    <div class="management-controls">
-      <template v-if="managing">
-        <button
-          type="button"
-          class="text-button selection-heading-action"
-          :disabled="locked || !selectable.length"
-          @click="selection.selectAll"
-        >
-          全选
-        </button>
-        <button
-          type="button"
-          class="text-button selection-heading-action"
-          :disabled="busy"
-          @click="finishSelection"
-        >
-          完成
-        </button>
-      </template>
-      <slot v-else name="category-filter" />
-    </div>
-  </div>
+  <LibraryCollectionHeading :heading="heading" :count="managing ? selected.length : undefined">
+    <template v-if="managing">
+      <button
+        type="button"
+        class="text-button selection-heading-action"
+        :disabled="locked || !selectable.length"
+        @click="selection.selectAll"
+      >
+        全选
+      </button>
+      <button
+        type="button"
+        class="text-button selection-heading-action"
+        :disabled="busy"
+        @click="finishSelection"
+      >
+        完成
+      </button>
+    </template>
+    <slot v-else name="category-filter" />
+  </LibraryCollectionHeading>
   <p v-if="managing && selectable.length < items.length" class="management-note">
     部分记录需刷新后才能管理。
   </p>
@@ -172,33 +168,6 @@ async function confirm() {
   </AppModal>
 </template>
 <style scoped>
-.management-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.management-heading h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  color: #554c66;
-}
-.management-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
-}
-.management-controls > button {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  font-size: 12px;
-}
 .hold-selectable {
   -webkit-touch-callout: none;
   user-select: none;

@@ -132,7 +132,6 @@ test('最近识别能重新找到失败任务，并拒绝无身份与无效游�
       ownerId,
       inputFileId: file.id,
       requestKey: randomUUID(),
-      mode: 'HANDWRITTEN',
       status: 'FAILED',
       errorCode: 'INVALID_IMAGE',
       errorMessage: '图片不够清晰',

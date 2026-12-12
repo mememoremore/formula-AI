@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { testEnvironment } from '../support/integration'
 import { readTestOtp } from '../support/registration-mail'
 import { createDatabaseClient } from '../../server/database/client'
-import { visit, captureFailure } from './browser'
+import { visit, captureFailure, waitForHydration } from './browser'
 import type { RecognitionHistoryPage } from '../../shared/types/tasks'
 import type { TaskCenterPage } from '../../shared/task-center'
 
@@ -59,7 +59,6 @@ for (const width of [320, 390, 430, 1440])
           ownerId: user.id,
           inputFileId: file.id,
           requestKey: randomUUID(),
-          mode: 'PRINTED',
           status: 'FAILED',
           createdAt: new Date(Date.now() - 60000),
           finishedAt: new Date(),
@@ -72,7 +71,6 @@ for (const width of [320, 390, 430, 1440])
           ownerId: user.id,
           inputFileId: file.id,
           requestKey: randomUUID(),
-          mode: 'PRINTED',
           status: 'PROCESSING',
           createdAt: new Date(Date.now() - 60000),
           attemptCount: 1,
@@ -86,7 +84,6 @@ for (const width of [320, 390, 430, 1440])
           inputFileId: file.id,
           requestKey: randomUUID(),
           requestHash: 'a'.repeat(64),
-          mode: 'PRINTED',
           status: 'FINISHED',
           historyTitle: '终态批次',
         },
@@ -105,18 +102,45 @@ for (const width of [320, 390, 430, 1440])
         (await db.recognitionTask.findUniqueOrThrow({ where: { id: done.id } })).historyDeletedAt,
       ).toBeNull()
       await visit(page, '/library?view=recent')
-      await page.getByRole('button', { name: '管理历史记录', exact: true }).click()
-      await page.getByLabel('终态历史', { exact: true }).check()
-      await page.getByRole('button', { name: '改名', exact: true }).click()
-      const rename = page.getByRole('dialog', { name: '修改历史名称' })
-      await rename.getByLabel('新名称').fill('新的历史名称')
-      await rename.getByRole('button', { name: '确认', exact: true }).click()
-      await expect(rename).not.toBeVisible()
-      await page.getByLabel('新的历史名称', { exact: true }).check()
-      await page.getByRole('button', { name: '隐藏所选记录', exact: true }).click()
-      const hide = page.getByRole('dialog', { name: '隐藏历史记录' })
-      await hide.getByRole('button', { name: '确认', exact: true }).click()
-      await expect(hide).not.toBeVisible()
+      await expect(page.getByRole('heading', { name: '识别记录', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: '管理历史记录', exact: true })).toHaveCount(0)
+      const record = { kind: 'recognition', id: done.id, historyRevision: 0 }
+      const rename = await page.request.post('/api/account/history/rename', {
+        headers,
+        data: { ...record, title: '新的历史名称' },
+      })
+      expect(rename.ok()).toBe(true)
+      await expect
+        .poll(
+          async () =>
+            (await db.recognitionTask.findUniqueOrThrow({ where: { id: done.id } })).historyTitle,
+        )
+        .toBe('新的历史名称')
+      await page.reload()
+      await waitForHydration(page)
+      const result = page.getByRole('link', { name: /新的历史名称/ })
+      await expect(result).toBeVisible()
+      const box = (await result.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await expect(page.getByRole('heading', { name: '已选 1 项', exact: true })).toBeVisible()
+      await page.mouse.up()
+      await expect(page.getByRole('checkbox', { name: '选择记录：新的历史名称' })).toBeChecked()
+      await expect(page.getByRole('checkbox', { name: '选择记录：运行历史' })).toBeDisabled()
+      await page.getByRole('button', { name: '删除记录', exact: true }).click()
+      const response = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/account/history/hide' &&
+          response.request().method() === 'POST',
+      )
+      await page
+        .getByRole('dialog', { name: '删除识别记录' })
+        .getByRole('button', { name: '确认', exact: true })
+        .click()
+      const hide = await response
+      expect(hide.ok()).toBe(true)
+      expect(hide.request().postDataJSON()).toEqual({ items: [{ ...record, historyRevision: 1 }] })
+      await expect(page.getByRole('heading', { name: '新的历史名称', exact: true })).toHaveCount(0)
       const history = (await (
         await page.request.get('/api/account/recognitions')
       ).json()) as RecognitionHistoryPage

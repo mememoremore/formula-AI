@@ -101,7 +101,7 @@ class DetectionAPITest(unittest.TestCase):
             self.assertTrue(started.wait(timeout=2))
             try:
                 self.assertEqual(self.request().status_code, 503)
-                inference = self.client.post('/recognize', headers={'Authorization': 'Bearer ' + self.settings.api_key}, files={'image': ('source.png', self.image, 'image/png')}, data={'mode': 'printed'})
+                inference = self.client.post('/recognize', headers={'Authorization': 'Bearer ' + self.settings.api_key}, files={'image': ('source.png', self.image, 'image/png')})
                 self.assertEqual(inference.status_code, 503)
             finally:
                 release.set()

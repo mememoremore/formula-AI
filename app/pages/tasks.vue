@@ -4,9 +4,8 @@ import { taskNeedsAttention, type TaskCenterItem } from '#shared/task-center'
 import { useTaskCenter } from '~/composables/useTaskCenter'
 import { useTaskCenterStop } from '~/composables/useTaskCenterStop'
 
-definePageMeta({ middleware: 'auth', contentWidth: 'workspace' })
+definePageMeta({ contentWidth: 'workspace' })
 useHead({ title: '任务中心 · 墨析' })
-await useAccountSession()
 
 const route = useRoute()
 const listing = useTaskCenter()
@@ -80,10 +79,7 @@ const {
   attentionCount,
   hasHistory,
 } = listing
-const showingOutputs = computed(() => filters.value.state === 'outputs')
 const groups = computed(() => {
-  if (showingOutputs.value) return [{ title: '导出结果', count: undefined, items: items.value }]
-
   const attention: TaskCenterItem[] = []
   const active: TaskCenterItem[] = []
   const other: TaskCenterItem[] = []
@@ -101,7 +97,7 @@ const groups = computed(() => {
   ].filter((group) => group.items.length > 0)
 })
 
-function selectView(state: 'open' | 'outputs' | 'all') {
+function selectView(state: 'open' | 'all') {
   void navigateTo(
     {
       path: '/tasks',
@@ -151,14 +147,6 @@ await listing.ready
       />
       只看待处理
     </label>
-    <button
-      type="button"
-      class="text-button"
-      :aria-pressed="showingOutputs"
-      @click="selectView(showingOutputs ? 'all' : 'outputs')"
-    >
-      {{ showingOutputs ? '查看全部' : '导出结果' }}
-    </button>
   </div>
   <div v-if="items.length" class="workspace-selection">
     <label>
@@ -250,13 +238,7 @@ await listing.ready
     </div>
     <div v-else class="card task-empty">
       <h2>
-        {{
-          showingOutputs
-            ? '暂无已完成的导出'
-            : filters.state === 'all'
-              ? '暂无任务记录'
-              : '暂无进行中或待处理的任务'
-        }}
+        {{ filters.state === 'all' ? '暂无任务记录' : '暂无进行中或待处理的任务' }}
       </h2>
     </div>
     <p v-if="listing.feedback.value" class="task-note error-text" role="alert">
@@ -290,11 +272,6 @@ await listing.ready
 .task-filter-row .workspace-filter {
   flex: 1;
   margin: 0;
-}
-.task-filter-row .text-button {
-  flex-shrink: 0;
-  min-height: 44px;
-  font-size: 13px;
 }
 .task-list {
   display: grid;

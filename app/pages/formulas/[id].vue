@@ -3,7 +3,6 @@ import { displayFormulaTitle, isRandomFormulaName } from '#shared/formula-title'
 import type { SavedFormula } from '#shared/types/workspace'
 
 definePageMeta({
-  middleware: 'auth',
   bottomNav: false,
   contentWidth: 'reading',
   alias: '/account/formulas/:id',
@@ -165,9 +164,16 @@ const errorCode = computed(
     <AccountFormulaLearning
       :key="identity + ':learning'"
       :formula-id="formula.id"
+      :current-version="current"
       :owner-id="ownerId"
     />
-    <AppModal :open="showRepair" title="AI 看图纠错" @close="showRepair = false">
+    <AppModal
+      :open="showRepair"
+      title="AI 看图纠错"
+      class="formula-repair-modal"
+      :close-icon-size="22"
+      @close="showRepair = false"
+    >
       <FormulaImageRepair
         v-if="showRepair"
         :key="identity + ':repair'"
@@ -220,6 +226,9 @@ const errorCode = computed(
 <style scoped>
 .formula-page-header {
   margin-bottom: 10px;
+}
+.formula-repair-modal :deep(.modal-heading) {
+  margin-bottom: 8px;
 }
 .delete-actions {
   display: flex;

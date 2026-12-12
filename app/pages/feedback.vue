@@ -4,6 +4,7 @@ useHead({ title: '意见反馈 · 墨析' })
 
 const feedback = ref('')
 const kind = ref('问题反馈')
+const feedbackKinds = ['问题反馈', '功能建议', '界面体验'].map((label) => ({ value: label, label }))
 const { showToast } = useToast()
 const copying = ref(false),
   copied = ref(false),
@@ -63,14 +64,10 @@ async function copyFeedback() {
     inline-artwork
   />
   <form class="card feedback-form stack" @submit.prevent="copyFeedback">
-    <label>
+    <div>
       <span class="field-label">反馈类型</span>
-      <select v-model="kind" class="input">
-        <option>问题反馈</option>
-        <option>功能建议</option>
-        <option>界面体验</option>
-      </select>
-    </label>
+      <AppSelect v-model="kind" label="反馈类型" :options="feedbackKinds" :disabled="false" />
+    </div>
     <label>
       <span class="field-label">反馈内容</span>
       <textarea
@@ -155,5 +152,10 @@ textarea {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.75;
+}
+.feedback-form :deep(.select-trigger) {
+  min-height: var(--control-hit-area);
+  padding-inline: 14px;
+  border-radius: var(--radius-control);
 }
 </style>

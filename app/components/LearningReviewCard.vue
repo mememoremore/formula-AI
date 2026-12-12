@@ -6,21 +6,19 @@ import {
   type LearningRating,
   type ReviewCard,
 } from '#shared/schemas/learning'
+import { reviewableLearningQuestions } from '~/utils/learning-draft'
 import ChatMessageContent from './ChatMessageContent.vue'
 
 const props = defineProps<{ card: ReviewCard; busy: boolean; unresolved: boolean }>()
-const emit = defineEmits<{ rate: [rating: LearningRating['rating']]; confirm: []; close: [] }>()
+const emit = defineEmits<{ rate: [rating: LearningRating['rating']]; confirm: [] }>()
 const groupId = useId()
 const index = ref(0)
 const selected = ref<number>()
 const revealed = ref(false)
 const finished = ref(false)
+const correctCount = ref(0)
 
-const savedQuestions = computed(() =>
-  props.card.learning.questions.filter(
-    (item) => item.question.trim() && (item.answer.trim() || item.choice),
-  ),
-)
+const savedQuestions = computed(() => reviewableLearningQuestions(props.card.learning.questions))
 const questions = computed<
   Pick<LearningQuestion, 'question' | 'answer' | 'choice' | 'explanation'>[]
 >(() =>
@@ -54,8 +52,11 @@ const ratings = computed(
     ] as const,
 )
 const studyNote = computed(() => props.card.learning.notes.trim())
+const choiceCount = computed(() => savedQuestions.value.filter((item) => item.choice).length)
 
 function advance() {
+  if (choice.value && correct.value) correctCount.value += 1
+
   if (index.value === questions.value.length - 1) {
     finished.value = true
     return
@@ -91,6 +92,9 @@ function advance() {
     </div>
     <section v-else-if="finished" class="card review-panel">
       <h3>这轮复习完成</h3>
+      <p v-if="choiceCount" class="review-outcome">
+        单选题答对 {{ correctCount }} 道，答错 {{ choiceCount - correctCount }} 道
+      </p>
       <p class="review-prompt">你对这条公式掌握得怎么样？</p>
       <div class="rating-actions" role="group" aria-label="本次复习评分">
         <button
@@ -175,21 +179,12 @@ function advance() {
         <NuxtLink
           v-if="!savedQuestions.length"
           :to="'/formulas/' + card.id + '#learning-questions'"
-          class="text-button close-review"
+          class="text-button generate-practice"
         >
           去生成练习
         </NuxtLink>
       </template>
     </template>
-    <button
-      v-if="!unresolved"
-      type="button"
-      class="text-button close-review"
-      :disabled="busy"
-      @click="emit('close')"
-    >
-      返回复习列表
-    </button>
   </article>
 </template>
 
@@ -318,6 +313,10 @@ small {
 .review-note h3 {
   color: var(--color-text);
 }
+.review-outcome {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
 .rating-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -329,7 +328,7 @@ small {
   padding: 6px 3px;
   font-size: 12px;
 }
-.close-review {
+.generate-practice {
   justify-self: start;
   margin-left: 4px;
 }

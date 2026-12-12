@@ -3,7 +3,7 @@ import { recognizeMock } from './mock-recognition'
 
 export interface RecognitionAdapter {
   recognize(
-    input: { image: Buffer; mimeType: string; mode: 'handwritten' | 'printed'; requestId?: string },
+    input: { image: Buffer; mimeType: string; requestId?: string },
     signal?: AbortSignal,
   ): Promise<RecognitionResult>
 }

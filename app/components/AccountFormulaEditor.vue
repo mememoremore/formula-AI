@@ -168,7 +168,7 @@ onScopeDispose(() => {
 })
 </script>
 <template>
-  <AppModal :open="open" title="编辑公式" sheet @close="close">
+  <AppModal :open="open" title="编辑公式" :close-icon-size="26" sheet @close="close">
     <form class="stack" :aria-busy="busy" @submit.prevent="save">
       <label>
         <span class="field-label">公式名称</span>

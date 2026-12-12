@@ -1,7 +1,7 @@
 import { testEnvironment } from './support/integration'
 import { before, after, afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { Client } from 'pg'
 import sharp from 'sharp'
@@ -98,7 +98,7 @@ async function tick() {
 async function recognize() {
   await processRecognition(db, boss, store, await take(queues.recognition), {
     async recognize(input) {
-      assert.equal(input.mode, 'printed')
+      assert.equal('mode' in input, false)
       return { requestId: input.requestId!, latex: 'x=1', modelVersion: 'multi-test', isMock: true }
     },
   })
@@ -108,7 +108,6 @@ test('有序多图每图一式使用各自整图，重放不重复创建且改�
   const f = await fixture()
   const body = {
     requestKey: randomUUID(),
-    mode: 'printed',
     processing: 'single',
     images: f.files.map((file) => ({ fileId: file.id })),
   }
@@ -119,7 +118,6 @@ test('有序多图每图一式使用各自整图，重放不重复创建且改�
   assert.equal(batch.id, replay.id)
   for (const changed of [
     { ...body, images: [...body.images].reverse() },
-    { ...body, mode: 'handwritten' },
     {
       ...body,
       processing: 'multiple',
@@ -174,7 +172,6 @@ test('多图多区域固定图序和区域序，跨图坐标按各图真实尺�
   const f = await fixture()
   const body = {
     requestKey: randomUUID(),
-    mode: 'printed',
     processing: 'multiple',
     images: [
       {
@@ -224,7 +221,6 @@ test('最多10图及每图20区域可入库；11图/21区域/重复图及跨账�
   for (let i = 0; i < 10; i++) files.push(await upload(ownerId))
   const body = {
     requestKey: randomUUID(),
-    mode: 'printed',
     processing: 'multiple',
     images: files.map((file) => ({
       fileId: file.id,
@@ -285,7 +281,6 @@ test('全部原图受批次引用保护，后图未派发时停止不建子任�
   const f = await fixture()
   const body = {
     requestKey: randomUUID(),
-    mode: 'printed',
     processing: 'single',
     images: f.files.map((file) => ({ fileId: file.id })),
   }
@@ -317,11 +312,10 @@ test('全部原图受批次引用保护，后图未派发时停止不建子任�
   )
 })
 
-test('旧单图请求协议仍可重放并自动建立一张图片的映射', async () => {
+test('单图请求可重放并建立一张图片的映射', async () => {
   const f = await fixture()
   const body = {
     requestKey: randomUUID(),
-    mode: 'printed',
     fileId: f.files[0]!.id,
     regions: [{ x: 0, y: 0, width: 10, height: 10 }],
   }
@@ -390,6 +384,135 @@ test('多图迁移回填旧批次和区域且保留请求指纹、裁剪及级�
       (await client.query('SELECT count(*)::int n FROM recognition_batch_images')).rows[0].n,
       0,
     )
+  } finally {
+    await client.query('ROLLBACK')
+    await client.end()
+  }
+})
+
+test('删除识别模式后仍保留旧任务、提交和重试指纹', async () => {
+  const client = new Client({ connectionString: testEnvironment.databaseUrl })
+  await client.connect()
+  const schema = 'recognition_mode_' + randomUUID().replaceAll('-', '')
+  const digest = (body: unknown) => createHash('sha256').update(JSON.stringify(body)).digest('hex')
+  const fileId = randomUUID(),
+    alternate = randomUUID(),
+    taskId = randomUUID(),
+    formulaId = randomUUID()
+  const regions = [
+    { x: 11, y: 12, width: 61, height: 40 },
+    { x: 4, y: 7, width: 20, height: 10 },
+  ]
+  const single = { protocol: 1, fileId, regions }
+  const cropped = { protocol: 2, processing: 'multiple', images: [{ fileId, regions }] }
+  const whole = { protocol: 2, processing: 'single', images: [{ fileId: alternate }, { fileId }] }
+
+  try {
+    await client.query('BEGIN')
+    await client.query('CREATE SCHEMA ' + schema)
+    await client.query('SET LOCAL search_path TO ' + schema + ', public')
+    await client.query(`
+      CREATE TYPE "RecognitionMode" AS ENUM ('HANDWRITTEN','PRINTED');
+      CREATE TABLE recognition_tasks (id uuid PRIMARY KEY, mode "RecognitionMode", "formulaId" uuid);
+      CREATE TABLE recognition_batches (
+        id uuid PRIMARY KEY, mode "RecognitionMode", "inputFileId" uuid, "requestKey" uuid,
+        "requestHash" char(64), processing text, "resumeHash" char(64)
+      );
+      CREATE TABLE recognition_batch_images (id uuid, "batchId" uuid, "fileId" uuid, position int);
+      CREATE TABLE recognition_regions ("imageId" uuid, position int, x int, y int, width int, height int);
+      CREATE TABLE recognition_region_attempts (number int, "requestHash" char(64));
+    `)
+    const originalRetry = 'f'.repeat(64),
+      resume = 'a'.repeat(64)
+    await client.query('INSERT INTO recognition_tasks VALUES ($1, $2, $3)', [
+      taskId,
+      'HANDWRITTEN',
+      formulaId,
+    ])
+    await client.query('INSERT INTO recognition_region_attempts VALUES (2, $1)', [originalRetry])
+    const cases = [
+      {
+        body: single,
+        old: { protocol: 1, fileId, mode: 'printed', regions },
+        images: cropped.images,
+      },
+      {
+        body: single,
+        old: { protocol: 1, fileId: fileId.toUpperCase(), mode: 'printed', regions },
+        images: cropped.images,
+        stamped: true,
+      },
+      {
+        body: cropped,
+        old: {
+          protocol: 2,
+          mode: 'printed',
+          processing: cropped.processing,
+          images: cropped.images,
+        },
+        images: cropped.images,
+      },
+      {
+        body: whole,
+        old: { protocol: 2, mode: 'printed', processing: whole.processing, images: whole.images },
+        images: whole.images.map((image) => ({ ...image, regions: regions.slice(0, 1) })),
+      },
+    ]
+    const expected = new Map<string, string>()
+    for (const { body, old, images, stamped } of cases) {
+      const id = randomUUID(),
+        requestKey = randomUUID()
+      const processing = 'processing' in body ? body.processing.toUpperCase() : 'MULTIPLE'
+      await client.query('INSERT INTO recognition_batches VALUES ($1, $2, $3, $4, $5, $6, $7)', [
+        id,
+        'PRINTED',
+        images[0]!.fileId,
+        requestKey,
+        digest(old),
+        processing,
+        resume,
+      ])
+      for (const [position, image] of [...images.entries()].reverse()) {
+        const imageId = stamped ? id : randomUUID()
+        await client.query('INSERT INTO recognition_batch_images VALUES ($1, $2, $3, $4)', [
+          imageId,
+          id,
+          image.fileId,
+          position,
+        ])
+        for (const [index, box] of [...image.regions.entries()].reverse()) {
+          await client.query('INSERT INTO recognition_regions VALUES ($1, $2, $3, $4, $5, $6)', [
+            imageId,
+            index,
+            box.x,
+            box.y,
+            box.width,
+            box.height,
+          ])
+        }
+      }
+      expected.set(requestKey, digest(body))
+    }
+
+    const sql = readFileSync(
+      'prisma/migrations/202612100001_remove_recognition_mode/migration.sql',
+      'utf8',
+    )
+    await client.query(sql.replace(/^BEGIN;\s*/u, '').replace(/\s*COMMIT;\s*$/u, ''))
+
+    assert.deepEqual((await client.query('SELECT * FROM recognition_tasks')).rows, [
+      { id: taskId, formulaId },
+    ])
+    const batches = await client.query('SELECT * FROM recognition_batches')
+    assert.equal(batches.rowCount, expected.size)
+    for (const batch of batches.rows) {
+      assert.equal(batch.requestHash, expected.get(batch.requestKey))
+      assert.equal(batch.resumeHash, resume)
+      assert.equal('mode' in batch, false)
+    }
+    assert.deepEqual((await client.query('SELECT * FROM recognition_region_attempts')).rows, [
+      { number: 2, requestHash: originalRetry },
+    ])
   } finally {
     await client.query('ROLLBACK')
     await client.end()

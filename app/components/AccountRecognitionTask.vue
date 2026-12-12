@@ -142,7 +142,7 @@ await request
       />
       <RecognitionSteps v-if="!outcome" :status="task.status" />
       <p class="task-note">
-        {{ task.mode === 'handwritten' ? '手写公式' : '印刷公式' }} · 已尝试
+        已尝试
         {{ task.attemptCount }} 次{{
           task.isMock && task.status === 'COMPLETED' && !outcome ? ' · 模拟结果' : ''
         }}

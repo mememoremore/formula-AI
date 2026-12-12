@@ -1,6 +1,15 @@
 <script setup lang="ts">
-const props = defineProps<{ title: string; backTo?: string; subtitle?: string }>()
-const { destination, goBack } = usePageReturn(() => props.backTo ?? '/')
+const props = defineProps<{
+  title: string
+  backTo?: string
+  backLabel?: string
+  exactBack?: boolean
+  subtitle?: string
+}>()
+const { destination, goBack } = usePageReturn(
+  () => props.backTo ?? '/',
+  () => !!props.exactBack,
+)
 
 function back(event: MouseEvent) {
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -15,7 +24,7 @@ function back(event: MouseEvent) {
         v-if="backTo"
         :href="destination"
         class="icon-button back-link"
-        aria-label="返回上一页"
+        :aria-label="backLabel ?? '返回上一页'"
         @click="back"
       >
         <AppIcon name="chevronLeft" :size="20" />

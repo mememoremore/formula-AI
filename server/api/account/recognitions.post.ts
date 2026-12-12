@@ -15,7 +15,6 @@ export default defineEventHandler((event) =>
       ownerId: user.id,
       fileId: body.fileId,
       requestKey: body.requestKey,
-      mode: body.mode,
       requestedTitle: body.requestedTitle,
     })
     setResponseStatus(event, 202)

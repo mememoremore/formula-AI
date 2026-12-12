@@ -1,10 +1,11 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
 import ChatMessageContent from '../../app/components/ChatMessageContent.vue'
 import ChatText from '../../app/components/ChatText.vue'
 import MathFormula from '../../app/components/MathFormula.vue'
 import { mount } from '@vue/test-utils'
 import LearningReviewCard from '../../app/components/LearningReviewCard.vue'
+import LearningReviewMaterials from '../../app/components/LearningReviewMaterials.vue'
 import RecallReviewCard from '../../app/components/RecallReviewCard.vue'
 import LearningCandidates from '../../app/components/LearningCandidates.vue'
 import type { ReviewCard, LearningGenerationView } from '../../shared/schemas/learning'
@@ -87,6 +88,56 @@ test('N-style recall hides saved answers until reveal and supports selectable ra
   wrapper.unmount()
 })
 
+test('review materials render saved notes and request explanations bound to the same version', async () => {
+  const item = card()
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce({
+      items: [
+        { id: 'old', versionId: 'old', status: 'COMPLETED' },
+        { id: 'running', versionId: 'v', status: 'PROCESSING' },
+        { id: 'done', versionId: 'v', status: 'COMPLETED' },
+      ],
+    })
+    .mockResolvedValueOnce({
+      context: { id: 'v', formulaId: 'f' },
+      baseExplanation: { structured: { summary: 'saved formula explanation' }, isMock: false },
+    })
+  vi.stubGlobal('useAccountFetch', () => fetcher)
+  let load: () => Promise<unknown> = async () => undefined
+  const data = ref<unknown>()
+  vi.stubGlobal(
+    'useAsyncData',
+    (
+      _key: unknown,
+      handler: (app: undefined, context: { signal: AbortSignal }) => Promise<unknown>,
+    ) => {
+      load = () => handler(undefined, { signal: new AbortController().signal })
+      return { data }
+    },
+  )
+
+  const wrapper = mount(LearningReviewMaterials, {
+    props: { card: item, ownerId: 'owner' },
+    global,
+  })
+  expect(wrapper.get('[aria-label="我的笔记"]').text()).toContain('secret notes')
+  expect(wrapper.text()).toContain('secret conditions')
+  expect(wrapper.text()).not.toContain('secret answer')
+  data.value = await load()
+  await wrapper.vm.$nextTick()
+  expect(wrapper.text()).toContain('saved formula explanation')
+  expect(fetcher).toHaveBeenNthCalledWith(
+    1,
+    '/api/account/formulas/f/explanations',
+    expect.objectContaining({ query: { versionId: 'v' }, headers: { 'x-account-id': 'owner' } }),
+  )
+  expect(fetcher).toHaveBeenNthCalledWith(2, '/api/account/conversations/done', expect.anything())
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.emitted('start')).toHaveLength(1)
+  wrapper.unmount()
+})
+
 test('wrong answers reveal a separate explanation before advancing and one final rating', async () => {
   const item = card()
   const choice = { options: [{ text: '1', hint: '要先平方。' }, { text: '4' }], correctIndex: 1 }
@@ -129,6 +180,7 @@ test('wrong answers reveal a separate explanation before advancing and one final
   await click('查看参考答案')
   expect(wrapper.emitted('rate')).toBeUndefined()
   await click('完成这一轮')
+  expect(wrapper.text()).toContain('单选题答对 0 道，答错 1 道')
   await click('都掌握了')
   expect(wrapper.emitted('rate')).toEqual([['known']])
 })

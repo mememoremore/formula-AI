@@ -1,11 +1,10 @@
 import type { RecognitionTaskState } from '../../shared/types/tasks'
 import { optionalFormulaTitleFeedback } from '#shared/formula-title'
-import { formulaViewsInvalidated, usageInvalidated } from './account-cache'
+import { accountReadKeys, formulaViewsInvalidated, usageInvalidated } from './account-cache'
 
 export interface RecognitionReceipt {
   ownerId: string
   fileId: string
-  mode: 'handwritten' | 'printed'
   requestKey: string
   requestedTitle?: string
   sourceTaskId?: string
@@ -33,7 +32,6 @@ export function parseRecognitionReceipts(raw: string | null): RecognitionReceipt
         !text(row.ownerId) ||
         !text(row.fileId) ||
         !text(row.requestKey) ||
-        (row.mode !== 'handwritten' && row.mode !== 'printed') ||
         (row.requestedTitle !== undefined &&
           (!text(row.requestedTitle) || !!optionalFormulaTitleFeedback(row.requestedTitle))) ||
         (row.sourceTaskId !== undefined && !text(row.sourceTaskId))
@@ -44,7 +42,6 @@ export function parseRecognitionReceipts(raw: string | null): RecognitionReceipt
         ownerId: row.ownerId,
         fileId: row.fileId,
         requestKey: row.requestKey,
-        mode: row.mode,
         ...(row.requestedTitle ? { requestedTitle: row.requestedTitle } : {}),
         ...(row.sourceTaskId ? { sourceTaskId: row.sourceTaskId } : {}),
       }
@@ -64,8 +61,7 @@ export function acceptRecognitionSnapshot(
   next: RecognitionTaskState,
 ) {
   if (!previous) return next
-  if (previous.id !== next.id || previous.fileId !== next.fileId || previous.mode !== next.mode)
-    throw new Error('任务响应不匹配')
+  if (previous.id !== next.id || previous.fileId !== next.fileId) throw new Error('任务响应不匹配')
   // A completed task stays terminal, but its linked formula may later be deleted.
   if (previous.resultState === 'deleted' && next.resultState !== 'deleted') return previous
   if (next.status === previous.status && next.attemptCount === previous.attemptCount) return next
@@ -80,6 +76,7 @@ export function acceptRecognitionSnapshot(
 export function recognitionInvalidates(key: string, event: 'submitted' | 'changed' | 'completed') {
   return (
     key.startsWith('account-history') ||
+    key === accountReadKeys.home ||
     (event === 'submitted' && (usageInvalidated(key) || key === 'account-overview')) ||
     (event === 'completed' && (formulaViewsInvalidated(key) || key === 'account-overview'))
   )

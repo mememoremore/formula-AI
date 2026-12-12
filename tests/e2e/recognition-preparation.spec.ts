@@ -76,7 +76,6 @@ for (const width of [320, 390, 430, 1440])
     await page.getByLabel('选择多公式图片', { exact: true }).setInputFiles(files[0]!)
     await detect(page)
     await expect(page.getByRole('button', { name: '区域 1', exact: true })).toBeVisible()
-    await page.getByLabel('印刷公式', { exact: true }).check()
     await page.getByRole('button', { name: '保存本机草稿', exact: true }).click()
     await expect(
       page.getByText('草稿已保存在本机，恢复后仍需主动确认上传和识别。', { exact: true }),

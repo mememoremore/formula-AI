@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
+import type { SavedFormulaVersion } from '#shared/types/workspace'
 import { useFormulaLearning } from '~/composables/useFormulaLearning'
 import { useLearningGeneration } from '~/composables/useLearningGeneration'
 
 import { filledLearningQuestions, prependPracticeQuestions } from '~/utils/learning-draft'
 
-const props = defineProps<{ formulaId: string; ownerId: string }>()
+const props = defineProps<{
+  formulaId: string
+  ownerId: string
+  currentVersion?: Pick<SavedFormulaVersion, 'id' | 'latex'>
+}>()
 const { showToast } = useToast()
 const choosingReview = ref(false)
 const questionEditorKey = ref(0)
@@ -20,6 +25,11 @@ const canApply = computed(
     !!data.value &&
     task.value.versionId === data.value.currentVersionId &&
     task.value.learningRevision === data.value.revision,
+)
+const currentLatex = computed(() =>
+  props.currentVersion?.id === data.value?.currentVersionId
+    ? props.currentVersion?.latex
+    : undefined,
 )
 const blocked = computed(() => saving.value || conflict.value || remoteChanged.value)
 const savedPractice = computed(
@@ -86,7 +96,7 @@ async function savePractice() {
       <p v-if="remoteChanged" role="alert" class="error-text">
         远端资料已更新，当前草稿未被覆盖。请先复制草稿，再重新读取核对。
       </p>
-      <LearningNotesFields v-model="draft" :disabled="saving" />
+      <LearningNotesFields v-model="draft" :disabled="saving" :current-latex="currentLatex" />
       <details
         id="learning-questions"
         class="learning-fold"

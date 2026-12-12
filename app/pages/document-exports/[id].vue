@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'auth', bottomNav: false, contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading' })
 useHead({ title: '文档导出 · 墨析' })
 
 const route = useRoute()

@@ -41,20 +41,20 @@
 
 ## 文件与识别
 
-| 路径                             | 方法 | 输入或用途                                    |
-| -------------------------------- | ---- | --------------------------------------------- |
-| /api/account/files               | POST | JPEG/PNG 原始二进制请求体，不是 multipart     |
-| /api/account/files/:id/content   | GET  | 经归属校验读取私有图片                        |
-| /api/account/recognitions        | POST | fileId、requestKey、mode、可选 requestedTitle |
-| /api/account/recognitions        | GET  | 识别历史，支持 q、cursor                      |
-| /api/account/tasks/:id           | GET  | 识别任务当前状态                              |
-| /api/account/resources/:kind/:id | GET  | 按受控资源种类读取状态                        |
+| 路径                             | 方法 | 输入或用途                                |
+| -------------------------------- | ---- | ----------------------------------------- |
+| /api/account/files               | POST | JPEG/PNG 原始二进制请求体，不是 multipart |
+| /api/account/files/:id/content   | GET  | 经归属校验读取私有图片                    |
+| /api/account/recognitions        | POST | fileId、requestKey、可选 requestedTitle   |
+| /api/account/recognitions        | GET  | 识别历史，支持 q、cursor                  |
+| /api/account/tasks/:id           | GET  | 识别任务当前状态                          |
+| /api/account/resources/:kind/:id | GET  | 按受控资源种类读取状态                    |
 
-上传带 Content-Type、x-upload-key 和 URL 编码的 x-file-name；实际文件仍需内容解码验证。识别 mode 为 handwritten 或 printed。图片成功上传不代表识别成功，提交返回任务后通过只读查询恢复状态，不重复 POST。
+上传带 Content-Type、x-upload-key 和 URL 编码的 x-file-name；实际文件仍需内容解码验证。Python 模型直接识别图像。图片成功上传不代表识别成功，提交返回任务后通过只读查询恢复状态，不重复 POST。
 
 ## 多公式批次
 
-/api/account/recognition-batches 提供创建、轻量历史摘要、详情、停止、继续和区域失败重试。请求使用有序像素矩形、原图ID和模型模式；同键异内容返回409，写操作检查预期revision或尝试编号。多图新增POST /api/account/recognition-batches/multi，images最多10项，processing与模型mode分别校验；旧单图正文保持兼容。具体路径与字段见[批次API](MULTI_FORMULA_RECOGNITION.md#api)。
+/api/account/recognition-batches 提供创建、轻量历史摘要、详情、停止、继续和区域失败重试。请求使用有序像素矩形和原图 ID；同键异内容返回409，写操作检查预期revision或尝试编号。多图新增POST /api/account/recognition-batches/multi，images最多10项，processing 决定每图处理一个公式还是多个区域。具体路径与字段见[批次API](MULTI_FORMULA_RECOGNITION.md#api)。
 
 ## 公式库
 

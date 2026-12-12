@@ -35,7 +35,15 @@ export function useMultiImageBatchSubmission(owner: Ref<string | undefined>) {
       const raw = localStorage.getItem(multiBatchReceiptKey(owner.value))
 
       if (raw && raw.length > 32768) throw new Error('恢复信息过大，请查看最近批次。')
-      if (raw) receipt.value = multiImageBatchInputSchema.parse(JSON.parse(raw) as unknown)
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<MultiImageBatchInput> | null
+
+        receipt.value = multiImageBatchInputSchema.parse({
+          requestKey: saved?.requestKey,
+          processing: saved?.processing,
+          images: saved?.images,
+        })
+      }
       ready.value = true
     } catch {
       error.value = '无法读取恢复信息，请先查看最近批次。'

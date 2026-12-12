@@ -370,7 +370,7 @@ test('解释仅从当前成功结构化内容提取，保留原图引用并与�
     },
   })
   const recognition = await db.recognitionTask.create({
-    data: { ownerId: f.owner, inputFileId: image.id, requestKey: randomUUID(), mode: 'PRINTED' },
+    data: { ownerId: f.owner, inputFileId: image.id, requestKey: randomUUID() },
   })
   await db.formula.update({
     where: { id: f.formula.id },

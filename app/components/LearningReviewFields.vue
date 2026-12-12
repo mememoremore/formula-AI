@@ -59,4 +59,10 @@ textarea {
 .mastery-picker {
   width: min(150px, 65%);
 }
+.mastery-picker :deep(.select-trigger .app-icon) {
+  transform: rotate(0);
+}
+.mastery-picker :deep(.select-trigger[aria-expanded='true'] .app-icon) {
+  transform: rotate(90deg);
+}
 </style>

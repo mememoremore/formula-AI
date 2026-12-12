@@ -28,7 +28,6 @@ export async function processRecognition(
           {
             image,
             mimeType: task.inputFile.mimeType,
-            mode: task.mode === 'HANDWRITTEN' ? 'handwritten' : 'printed',
             requestId: task.id,
           },
           signal,

@@ -12,8 +12,7 @@ const uploads = useBatchImageUploads(owner),
 const { items, pending: uploading } = uploads
 const { receipt, pending, ready, error, acceptedId } = flow
 const selected = ref(''),
-  processing = ref<'single' | 'multiple'>('single'),
-  mode = ref<'handwritten' | 'printed'>('handwritten')
+  processing = ref<'single' | 'multiple'>('single')
 const input = ref<HTMLInputElement>()
 const locked = computed(
   () => uploading.value || pending.value || !!receipt.value || !!acceptedId.value,
@@ -54,7 +53,6 @@ const preparationDraft = usePreparationDraft(
   'multi',
   () => ({
     kind: 'multi',
-    mode: mode.value,
     processing: processing.value,
     items: items.value.map((item) => ({
       id: item.id,
@@ -69,7 +67,6 @@ const preparationDraft = usePreparationDraft(
   (draft) => {
     if (locked.value || !uploads.restorePreparation(draft.items))
       throw new Error('请先确认当前上传结果，再恢复草稿。')
-    mode.value = draft.mode
     processing.value = draft.processing
     selected.value = draft.items[0]!.id
   },
@@ -79,7 +76,7 @@ function submit() {
   if (receipt.value) return flow.submit()
   if (!canSubmit.value) return
 
-  const base = { requestKey: crypto.randomUUID(), mode: mode.value }
+  const base = { requestKey: crypto.randomUUID() }
   const body: MultiImageBatchInput =
     processing.value === 'single'
       ? {
@@ -132,7 +129,7 @@ onScopeDispose(() => {
           :disabled="locked || !ready"
           source="image"
           selection-label="选择多张图片"
-          selection-hint="JPG / PNG · 最多 10 张"
+          selection-note="每批最多 10 张"
           hide-tip
           @choose="input?.click()"
         />
@@ -230,17 +227,6 @@ onScopeDispose(() => {
             alt="当前待识别图片"
           />
         </template>
-        <fieldset :disabled="locked">
-          <legend>识别模式</legend>
-          <label>
-            <input v-model="mode" type="radio" value="handwritten" />
-            手写公式
-          </label>
-          <label>
-            <input v-model="mode" type="radio" value="printed" />
-            印刷公式
-          </label>
-        </fieldset>
         <p>共{{ items.length }}张图片，{{ total }}个公式。接受一个识别任务使用一次额度。</p>
       </template>
       <p v-if="uploading" role="status">正在依次上传图片…</p>

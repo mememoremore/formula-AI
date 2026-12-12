@@ -70,7 +70,7 @@ try {
   const response = await fetch(`${base}/api/account/recognitions`, {
     method: 'POST',
     headers: { cookie, origin: base, 'content-type': 'application/json' },
-    body: JSON.stringify({ fileId: uploaded.image.id, mode: 'printed', requestKey: randomUUID() }),
+    body: JSON.stringify({ fileId: uploaded.image.id, requestKey: randomUUID() }),
     signal: AbortSignal.timeout(15_000),
   })
   assert.equal(response.status, 202)

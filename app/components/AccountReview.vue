@@ -1,28 +1,65 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
-import { resourceIdPattern } from '#shared/resource-id'
+import { computed, toRef, watch } from 'vue'
 import type { LearningRating, ReviewCard } from '#shared/schemas/learning'
 import { useLearningReview } from '~/composables/useLearningReview'
+import { reviewableLearningQuestions } from '~/utils/learning-draft'
 
-const props = defineProps<{ ownerId: string }>()
-const route = useRoute()
+const props = defineProps<{ ownerId: string; formulaId?: string }>()
+const doing = defineModel<boolean>('doing', { required: true })
 const router = useRouter()
-
-const focused = computed(() =>
-  typeof route.query.formulaId === 'string' && resourceIdPattern.test(route.query.formulaId)
-    ? route.query.formulaId.toLowerCase()
-    : undefined,
-)
+const { showToast } = useToast()
+const focused = toRef(props, 'formulaId')
 const review = useLearningReview(toRef(props, 'ownerId'), focused)
 const { scope, items, error, pending, feedback, busy } = review
 const active = computed(() => items.value.find((card) => card.id === focused.value))
+const activeKey = computed(() =>
+  active.value ? active.value.id + ':' + active.value.learning.revision : '',
+)
+
+watch(activeKey, () => {
+  doing.value = false
+})
+
+const listHeading = computed(() => (scope.value === 'all' ? '可复习公式' : '待复习公式'))
+const cardOptions = computed(() =>
+  items.value.map((card) => {
+    const questionCount = reviewableLearningQuestions(card.learning.questions).length
+
+    return {
+      id: card.id,
+      title: card.title,
+      description: card.learning.contentChanged
+        ? '学习资料待核对'
+        : questionCount
+          ? questionCount + ' 道自测题'
+          : '回忆公式',
+      symbol: card.latex.includes('\\int') ? '∫' : 'ƒ(x)',
+    }
+  }),
+)
 
 async function closeReview() {
-  await router.replace('/review')
+  if (router.options.history.state.back === '/review') router.back()
+  else await router.replace('/review')
 }
 
 async function finish(card?: ReviewCard, rating?: LearningRating['rating']) {
-  if (await review.rate(card, rating)) await closeReview()
+  if (!(await review.rate(card, rating))) return
+
+  const next = review.nextReviewAt.value
+
+  if (next) {
+    const time = new Date(next).toLocaleString('zh-CN', {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+    feedback.value = ''
+    showToast('已安排下次复习 · ' + time)
+  }
+  await closeReview()
 }
 
 function changeScope(event: Event) {
@@ -32,11 +69,11 @@ function changeScope(event: Event) {
 
 <template>
   <div class="stack review-list">
-    <section class="workspace-summary">
+    <section v-if="!focused" class="workspace-summary">
       <div>
-        <p>{{ scope === 'all' ? '可复习卡片' : '待复习卡片' }}</p>
+        <p>{{ scope === 'all' ? '可复习公式' : '待复习公式' }}</p>
         <strong>{{ items.length }}</strong>
-        张
+        条
         <span v-if="review.query.hasNextPage.value">以上</span>
       </div>
       <p>
@@ -57,7 +94,7 @@ function changeScope(event: Event) {
     </label>
     <p v-if="feedback" class="info-note" role="status">{{ feedback }}</p>
     <button
-      v-if="pending && !items.some((card) => card.id === pending?.id)"
+      v-if="pending && pending.id !== active?.id"
       type="button"
       class="button button-primary"
       :disabled="busy"
@@ -79,34 +116,50 @@ function changeScope(event: Event) {
     <p v-else-if="review.query.isPending.value" class="info-note" role="status">
       正在读取复习卡片…
     </p>
+    <LearningReviewMaterials
+      v-else-if="active && !doing && pending?.id !== active.id && !active.learning.contentChanged"
+      :key="activeKey + ':' + active.learning.currentVersionId"
+      :card="active"
+      :owner-id="ownerId"
+      @start="doing = true"
+    />
     <LearningReviewCard
       v-else-if="active"
-      :key="active.id + ':' + active.learning.revision"
+      :key="activeKey"
       :card="active"
       :busy="busy"
       :unresolved="pending?.id === active.id"
       @rate="finish(active, $event)"
       @confirm="finish()"
-      @close="closeReview"
     />
-    <template v-else-if="!focused">
-      <RecallReviewCard
-        v-for="card in items"
-        :key="card.id + ':' + card.learning.revision"
-        :card="card"
-        :busy="busy || (!!pending && pending.id !== card.id)"
-        :unresolved="pending?.id === card.id"
-        @rate="review.rate(card, $event)"
-        @confirm="review.rate()"
-      />
-    </template>
+    <section
+      v-else-if="!focused && cardOptions.length"
+      class="review-card-list"
+      :aria-label="listHeading"
+      :inert="busy || !!pending"
+    >
+      <h2>{{ listHeading }}</h2>
+      <NuxtLink
+        v-for="card in cardOptions"
+        :key="card.id"
+        :to="{ path: '/review', query: { formulaId: card.id } }"
+        class="review-card-link"
+      >
+        <span class="review-card-mark" aria-hidden="true">{{ card.symbol }}</span>
+        <span class="review-card-copy">
+          <strong>{{ card.title }}</strong>
+          <small>{{ card.description }}</small>
+        </span>
+        <span class="review-card-action">开始复习</span>
+      </NuxtLink>
+    </section>
 
     <EmptyState
       v-if="!items.length && !error && !review.query.isPending.value && !pending"
       :title="focused ? '这条公式暂不可复习' : '暂无待复习卡片'"
       :description="focused ? undefined : '在公式的学习资料中开启复习安排。'"
-      :action-label="focused ? '返回复习列表' : '去公式库'"
-      :action-to="focused ? '/review' : '/library'"
+      :action-label="focused ? undefined : '去公式库'"
+      :action-to="focused ? undefined : '/library'"
     />
     <button
       v-if="!focused && review.query.hasNextPage.value"
@@ -192,5 +245,74 @@ function changeScope(event: Event) {
 }
 .workspace-filter input:checked::after {
   transform: translateX(14px);
+}
+.review-card-list {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.review-card-list h2 {
+  margin: 0 0 2px 1px;
+  font-size: 16px;
+  font-weight: 670;
+}
+.review-card-link {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 66px;
+  padding: 8px 11px;
+  border: 1px solid #ebe5f1;
+  border-radius: 15px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 4px 13px rgb(54 36 82 / 4%);
+}
+.review-card-mark {
+  display: grid;
+  height: 35px;
+  place-items: center;
+  border-radius: 9px;
+  background: #f1ebfa;
+  color: #7554b2;
+  font:
+    italic 17px/1 Cambria,
+    Georgia,
+    serif;
+}
+.review-card-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-card-copy strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+.review-card-copy small {
+  display: block;
+  margin-top: 3px;
+  color: #716781;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.review-card-action {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #f4effb;
+  color: #6545ac;
+  font-size: 12px;
+  font-weight: 590;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .review-card-link:hover {
+    border-color: #d8c9ef;
+  }
+  .review-card-link:hover .review-card-action {
+    background: #eae1f8;
+  }
 }
 </style>

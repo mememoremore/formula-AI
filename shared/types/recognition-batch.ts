@@ -23,7 +23,6 @@ export interface RecognitionBatchState {
   processing?: 'single' | 'multiple'
   images?: RecognitionBatchImageState[]
   image: { width: number; height: number; name: string }
-  mode: 'handwritten' | 'printed'
   blockedCode: string | null
   createdAt: string
   regions: RecognitionBatchRegion[]
@@ -33,7 +32,6 @@ export interface RecognitionBatchSummary {
   historyTitle?: string | null
   id: string
   status: BatchStatus
-  mode: 'handwritten' | 'printed'
   image: { name: string }
   imageCount?: number
   regionCount: number

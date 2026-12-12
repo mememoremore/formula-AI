@@ -47,12 +47,13 @@ test('a lost reply replays the same persisted body without re-uploading or accep
   mocks.fetcher.mockResolvedValueOnce({ image })
   await flow.upload(new File(['image'], 'image.png', { type: 'image/png' }))
   mocks.fetcher.mockRejectedValueOnce(new Error('offline'))
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   const original = mocks.fetcher.mock.calls[1]![1].body
+  expect(original).not.toHaveProperty('mode')
   expect(flow.receipt.value).toEqual(original)
   expect(localStorage.getItem(batchReceiptKey(first))).toBe(JSON.stringify(original))
   mocks.fetcher.mockResolvedValueOnce({ id: first })
-  await flow.submit('handwritten', [{ ...region, width: 20 }])
+  await flow.submit([{ ...region, width: 20 }])
   expect(mocks.fetcher.mock.calls[2]![1].body).toEqual(original)
   expect(navigation).toHaveBeenCalledWith('/recognition-batches/' + first)
   expect(localStorage.getItem(batchReceiptKey(first))).toBeNull()
@@ -79,8 +80,8 @@ test('duplicate click creates only one request and a late upload cannot cross ac
 })
 
 test('restored receipts belong only to their account and require an explicit submit', async () => {
-  const body = { requestKey: first, fileId: first, mode: 'printed', regions: [region] }
-  localStorage.setItem(batchReceiptKey(first), JSON.stringify(body))
+  const body = { requestKey: first, fileId: first, regions: [region] }
+  localStorage.setItem(batchReceiptKey(first), JSON.stringify({ ...body, mode: 'printed' }))
   const { flow, owner } = host()
   expect(flow.receipt.value).toEqual(body)
   expect(mocks.fetcher).not.toHaveBeenCalled()
@@ -99,7 +100,7 @@ test('failure to persist a receipt prevents an unrecoverable batch creation', as
     },
     removeItem: vi.fn(),
   })
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   expect(mocks.fetcher).not.toHaveBeenCalled()
   expect(flow.error.value).toBeTruthy()
 })
@@ -110,7 +111,7 @@ test('an uncertain replacement upload cannot submit the previous image', async (
   mocks.fetcher.mockRejectedValueOnce(new Error('offline'))
   await flow.upload(new File(['replacement'], 'replacement.png', { type: 'image/png' }))
   expect(flow.uploadUncertain.value).toBe(true)
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   expect(mocks.fetcher).toHaveBeenCalledTimes(1)
   expect(flow.receipt.value).toBeNull()
 })
@@ -118,8 +119,8 @@ test('an uncertain replacement upload cannot submit the previous image', async (
 test('invalid or duplicate regions fail before writing a receipt or sending a request', async () => {
   const { flow } = host()
   flow.image.value = image
-  await flow.submit('printed', [region, region])
-  await flow.submit('printed', [{ ...region, x: 90 }])
+  await flow.submit([region, region])
+  await flow.submit([{ ...region, x: 90 }])
   expect(mocks.fetcher).not.toHaveBeenCalled()
   expect(flow.error.value).toContain('区域')
   expect(flow.receipt.value).toBeNull()
@@ -135,7 +136,7 @@ test('batch submission passes the existing browser operation trace to the API an
   const { flow } = host()
   flow.image.value = image
   mocks.fetcher.mockResolvedValueOnce({ id: first })
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   expect(mocks.fetcher.mock.calls[0]![1].headers.traceparent).toBe('00-trace-parent')
   expect(end).toHaveBeenCalledTimes(1)
   expect(invalidate).toHaveBeenCalledTimes(1)
@@ -146,10 +147,10 @@ test('routing failure after confirmation cannot create the accepted batch again'
   flow.image.value = image
   mocks.fetcher.mockResolvedValueOnce({ id: first })
   navigation.mockRejectedValueOnce(new Error('route interrupted'))
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   expect(flow.acceptedId.value).toBe(first)
   expect(flow.image.value).toBeUndefined()
-  await flow.submit('printed', [region])
+  await flow.submit([region])
   expect(mocks.fetcher).toHaveBeenCalledTimes(1)
   expect(flow.error.value).toContain('批次已建立')
 })

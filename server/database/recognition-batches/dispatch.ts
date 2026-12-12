@@ -199,7 +199,6 @@ export async function dispatchBatchRegion(
     const task = await acceptRecognitionInTransaction(tx, boss, limits, {
       ownerId: batch.ownerId,
       fileId: current.cropFileId,
-      mode: batch.mode === 'HANDWRITTEN' ? 'handwritten' : 'printed',
       requestKey: 'batch:' + region.id + ':' + region.currentAttempt,
       requestedTitle: '公式 ' + (region.position + 1),
     })

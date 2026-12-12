@@ -132,11 +132,10 @@ for (const width of [320, 390, 430, 1440])
     // Verify numeric adjustment is applied to source pixels even after rotating the view.
     await page.getByLabel('区域1width', { exact: true }).fill('175')
     await page.getByLabel('区域1width', { exact: true }).press('Tab')
-    await page.getByLabel('印刷公式', { exact: true }).check()
     await multiMode.click()
     await expect(page.getByRole('button', { name: '开始批量识别', exact: true })).toBeVisible()
     await singleMode.click()
-    await expect(page.getByLabel('印刷公式', { exact: true })).toBeChecked()
+    await expect(page.getByLabel('印刷公式', { exact: true })).toHaveCount(0)
     await expect(page.locator('svg[aria-label^="公式区域画布"]')).toBeVisible()
     await noOverflow(page)
 
@@ -172,7 +171,7 @@ for (const width of [320, 390, 430, 1440])
     )
     const batchUrl = page.url()
     if (accepted) expect(new URL(batchUrl).pathname).toBe('/recognition-batches/' + accepted.id)
-    expect(posts[0]!.mode).toBe('printed')
+    expect(posts[0]).not.toHaveProperty('mode')
     expect(posts[0]!.regions).toEqual([
       { x: 210, y: 105, width: 175, height: 70 },
       { x: 15, y: 30, width: 175, height: 75 },
@@ -182,8 +181,7 @@ for (const width of [320, 390, 430, 1440])
       expect(posts[1]).toEqual(posts[0])
     }
 
-    await visit(page, '/library?view=recent')
-    await page.getByRole('link', { name: '查看多公式识别批次', exact: true }).click()
+    await visit(page, '/recognition-batches')
     await expect(page.getByRole('heading', { name: '最近识别批次', exact: true })).toBeVisible()
     await page.locator('a[href="' + new URL(batchUrl).pathname + '"]').click()
     await expect(page.getByRole('heading', { name: '处理完成', exact: true })).toBeVisible({

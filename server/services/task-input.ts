@@ -10,7 +10,7 @@ import {
 import { parseInput } from './parse-input'
 
 export const parseRecognitionTaskInput = (input: unknown) =>
-  parseInput(recognitionTaskInputSchema, input, '图片、识别模式、公式名称或请求编号无效。')
+  parseInput(recognitionTaskInputSchema, input, '图片、公式名称或请求编号无效。')
 export const parseConversationInput = (input: unknown) =>
   parseInput(conversationInputSchema, input, '对话版本或请求编号无效。')
 export const parseChatTurnInput = (input: unknown) =>

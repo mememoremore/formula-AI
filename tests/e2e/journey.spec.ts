@@ -141,11 +141,10 @@ for (const width of [320, 390, 430, 1440])
     await visit(page, `/formulas/${formulaId}`)
     await page.getByRole('button', { name: '导出 Word', exact: true }).click()
     await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0)
+    const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: '生成 Word 文档', exact: true }).click()
     await expect(page).toHaveURL(/\/exports\/[0-9a-f-]+$/)
     const exportId = page.url().split('/').at(-1)!
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: '下载 Word', exact: true }).click()
     const download = await downloadPromise
     const path = await download.path()
     expect(path).toBeTruthy()

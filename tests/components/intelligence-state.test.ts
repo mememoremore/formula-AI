@@ -432,9 +432,9 @@ test('changed relation confirmation submits latest versions without editing eith
   wrapper.unmount()
 })
 
-test('recommendations cycle cached candidates and generate only after the last item', async () => {
+test('recommendations skip legacy learning items on home and still open them from history', async () => {
   const value = task()
-  value.items = [0, 1].map((index) => ({
+  value.items = [0, 1, 2].map((index) => ({
     kind: 'STRUCTURAL',
     sourceIds: [formulaId],
     title: 'candidate-' + index,
@@ -451,12 +451,14 @@ test('recommendations cycle cached candidates and generate only after the last i
     answer: 'answer',
     explanation: 'explanation',
   }
-  value.savedFormulaIds = [null, null]
-  transport.mockImplementation(async (url, options) =>
-    url.endsWith('/learning') ? learning() : options.method ? { ...value, id: 'new-task' } : value,
-  )
+  value.savedFormulaIds = [null, null, null]
+  transport.mockImplementation(async (url, options) => {
+    if (url.endsWith('/learning')) return learning()
+    if (url.endsWith('/recommendation-history')) return { tasks: [value], nextCursor: null }
+    return options.method ? { ...value, id: 'new-task' } : value
+  })
   const wrapper = mount(FormulaRecommendations, {
-    props: { formulaId, ownerId: 'a', versionId },
+    props: { formulaId, ownerId: 'a', versionId, position: { taskId: value.id, index: 1 } },
     global: {
       plugins: [[VueQueryPlugin, { queryClient: client }]],
       components: { RecommendationCandidate },
@@ -472,7 +474,7 @@ test('recommendations cycle cached candidates and generate only after the last i
   expect(wrapper.findAll('article')).toHaveLength(1)
   expect(wrapper.text()).toContain('candidate-0')
   expect(wrapper.find('[role=dialog]').exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('适用条件')
+  expect(wrapper.text()).toContain('适用条件')
   expect(wrapper.text()).not.toContain('生成公式推荐')
   expect(wrapper.findAll('.recommendation-heading button').map((button) => button.text())).toEqual([
     '推荐记录',
@@ -494,9 +496,20 @@ test('recommendations cycle cached candidates and generate only after the last i
   await replace.trigger('click')
   await flushPromises()
   expect(transport.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
-  expect(wrapper.text()).toContain('candidate-1')
-  expect(wrapper.text()).toContain('查看解析')
-  expect(wrapper.text()).not.toContain('加入公式库')
+  expect(wrapper.emitted('update:position')).toEqual([[{ taskId: value.id, index: 2 }]])
+  await wrapper.setProps({ position: { taskId: value.id, index: 2 } })
+  expect(wrapper.get('article').text()).toContain('candidate-2')
+  expect(wrapper.get('article').text()).not.toContain('查看解析')
+  await wrapper.get('.recommendation-history-link').trigger('click')
+  await flushPromises()
+  const archived = wrapper
+    .findAll('.recommendation-history-row')
+    .find((row) => row.text().includes('candidate-1'))
+  await archived!.trigger('click')
+  const analysis = wrapper.get('[role=dialog]')
+  expect(analysis.attributes('aria-label')).toBe('答案解析')
+  expect(analysis.text()).toContain('candidate-1')
+  await analysis.findAll('button').at(-1)!.trigger('click')
   const refreshed = wrapper.get('.recommendation-replace')
   expect(refreshed.text()).toBe('换一个')
   expect(refreshed.attributes('disabled')).toBeUndefined()

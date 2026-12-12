@@ -9,7 +9,6 @@ const owner = computed(() => props.ownerId)
 const flow = useRecognitionBatchSubmission(owner)
 const { image, receipt, pending, ready, error, uploadUncertain, locked, acceptedId } = flow
 const regions = ref<RecognitionRegion[]>([])
-const mode = ref<'handwritten' | 'printed'>('handwritten')
 const fileInput = ref<HTMLInputElement>()
 const restoredRegions = ref<RecognitionRegion[]>()
 
@@ -34,7 +33,6 @@ const preparationDraft = usePreparationDraft(
     if (!source) throw new Error('请先选择一张原图。')
     return {
       kind: 'single',
-      mode: mode.value,
       processing: 'multiple',
       items: [
         {
@@ -54,7 +52,6 @@ const preparationDraft = usePreparationDraft(
 
     if (!flow.restorePreparation(restoredDraftFile(item), item.key, item.uncertain))
       throw new Error('请先确认当前上传或提交结果，再恢复草稿。')
-    mode.value = draft.mode
     restoredRegions.value = item.regions.map((region) => ({ ...region }))
   },
 )
@@ -143,17 +140,6 @@ onScopeDispose(() => {
           :height="image.height"
           :disabled="locked"
         />
-        <fieldset class="mode-options" :disabled="locked">
-          <legend>识别模式</legend>
-          <label :class="{ selected: mode === 'handwritten' }">
-            <input v-model="mode" type="radio" value="handwritten" />
-            手写公式
-          </label>
-          <label :class="{ selected: mode === 'printed' }">
-            <input v-model="mode" type="radio" value="printed" />
-            印刷公式
-          </label>
-        </fieldset>
         <p v-if="regions.length" class="count-note">
           已选{{ regions.length }}个公式。每接受一个识别任务使用一次额度。
         </p>
@@ -163,7 +149,7 @@ onScopeDispose(() => {
       <button
         class="button button-primary button-block"
         :disabled="pending || !owner || !ready || (!receipt && (!regions.length || locked))"
-        @click="flow.submit(mode, regions)"
+        @click="flow.submit(regions)"
       >
         {{ receipt ? '确认原批次' : '开始识别' }}
       </button>
@@ -193,40 +179,6 @@ onScopeDispose(() => {
 }
 .batch-prepare p {
   line-height: 1.8;
-}
-.mode-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  min-width: 0;
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-.mode-options legend {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-.mode-options label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  font-size: 13px;
-  cursor: pointer;
-}
-.mode-options label.selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-.mode-options input {
-  accent-color: var(--color-primary);
 }
 .count-note {
   font-size: 13px;

@@ -8,9 +8,9 @@ import {
 
 const id = 'abcdefab-0000-0000-0000-000000000000'
 const region = { x: 0, y: 0, width: 20, height: 10 }
-const input = { requestKey: id, fileId: id, mode: 'printed', regions: [region] }
+const input = { requestKey: id, fileId: id, regions: [region] }
 
-test('batch accepts one or twenty ordered pixel regions and retains printed mode', () => {
+test('batch accepts ordered regions without mode', () => {
   expect(recognitionBatchInputSchema.parse(input)).toEqual(input)
   const regions = Array.from({ length: 20 }, (_, x) => ({ ...region, x }))
   expect(recognitionBatchInputSchema.parse({ ...input, regions }).regions).toEqual(regions)
@@ -25,7 +25,7 @@ test('batch rejects invalid geometry, unknown fields, injected owners and duplic
     { ...input, regions: [] },
     { ...input, regions: [region, region] },
     { ...input, ownerId: id },
-    { ...input, mode: 'PRINTED' },
+    { ...input, mode: 'printed' },
     { ...input, regions: [{ ...region, x: -1 }] },
     { ...input, regions: [{ ...region, x: 0.5 }] },
     { ...input, regions: [{ ...region, width: 0 }] },

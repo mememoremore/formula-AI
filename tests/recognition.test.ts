@@ -11,14 +11,14 @@ import { withInferenceDeadline } from '../server/inference/deadline'
 const input = {
   image: Buffer.from('fixture-image-bytes'),
   mimeType: 'image/png',
-  mode: 'printed' as const,
   requestId: 'fixture-task',
 }
 let status = 200
 let malformed = ''
 let stall = false
 let calls = 0
-let received: { image: string; mode: string; authorization: string; requestId: string } | undefined
+let received:
+  { image: string; hasMode: boolean; authorization: string; requestId: string } | undefined
 let override: Record<string, unknown> = {}
 const server = createServer(async (request, response) => {
   calls++
@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
   const image = parsed.get('image') as File
   received = {
     image: await image.text(),
-    mode: String(parsed.get('mode')),
+    hasMode: parsed.has('mode'),
     authorization: String(request.headers.authorization),
     requestId: String(request.headers['x-request-id']),
   }
@@ -68,7 +68,7 @@ function adapter() {
     NUXT_RECOGNITION_API_KEY: 'fixture-private-key-for-testing',
   })
 }
-test('真实HTTP发送图片、模式、鉴权及稳定任务编号，结果标记为非模拟', async () => {
+test('真实HTTP发送图片、鉴权及稳定任务编号，无模式字段，结果标记为非模拟', async () => {
   const result = await adapter().recognize(input)
   assert.deepEqual(result, {
     requestId: input.requestId,
@@ -78,7 +78,7 @@ test('真实HTTP发送图片、模式、鉴权及稳定任务编号，结果标�
   })
   assert.deepEqual(received, {
     image: 'fixture-image-bytes',
-    mode: 'printed',
+    hasMode: false,
     authorization: 'Bearer fixture-private-key-for-testing',
     requestId: input.requestId,
   })

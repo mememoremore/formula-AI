@@ -2,7 +2,7 @@
 import { useRecognitionBatch } from '~/composables/useRecognitionBatch'
 import { batchStatusLabels } from '~/utils/recognition-batch-state'
 
-definePageMeta({ middleware: 'auth', contentWidth: 'reading' })
+definePageMeta({ contentWidth: 'reading' })
 useHead({ title: '多公式识别结果 · 墨析' })
 
 const route = useRoute()
@@ -77,7 +77,6 @@ const reason = computed(() => {
         共{{ batch.regions.length }}个公式 · 已完成{{ completed }}个
         <span v-if="failed">· 失败{{ failed }}个</span>
       </p>
-      <p class="mode-note">{{ batch.mode === 'printed' ? '印刷公式' : '手写公式' }}</p>
       <details>
         <summary>查看原图</summary>
         <select v-if="sources.length > 1" v-model="sourceIndex" aria-label="查看原图图片">

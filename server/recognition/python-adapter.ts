@@ -52,7 +52,6 @@ export function createPythonRecognitionAdapter(settings: RecognitionSettings): R
             new Blob([new Uint8Array(input.image)], { type: input.mimeType }),
             `formula.${extension}`,
           )
-          body.set('mode', input.mode)
           try {
             const response = await fetch(`${settings.serviceUrl}/recognize`, {
               method: 'POST',

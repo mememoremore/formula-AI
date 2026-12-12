@@ -90,16 +90,18 @@ onMounted(() => {
       <div class="section-heading">
         <h2>为你发现</h2>
       </div>
-      <div class="card status-panel">
+      <div v-if="request.error.value || sourceId" class="card status-panel">
         <template v-if="request.error.value">
           <p role="alert">推荐来源暂时不可用，请重试。</p>
           <button class="text-button" @click="request.refresh()">重新读取来源</button>
         </template>
         <p v-else-if="sourceId" role="status">正在读取推荐来源…</p>
-        <template v-else>
-          <p>保存第一条公式后，可以在这里生成学习推荐。</p>
-          <NuxtLink to="/upload" class="text-button">去识别公式</NuxtLink>
-        </template>
+      </div>
+      <div v-else class="card discovery-empty">
+        <span class="discovery-icon" aria-hidden="true"><AppIcon name="compass" :size="26" /></span>
+        <h3>发现新的学习方向</h3>
+        <p>保存第一条公式后，就可以在这里生成学习推荐。</p>
+        <button type="button" class="button button-primary" disabled>一键推荐</button>
       </div>
     </template>
   </section>
@@ -114,5 +116,32 @@ onMounted(() => {
 }
 .section-heading h2 {
   font-size: 20px;
+}
+.discovery-empty {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 34px 18px;
+  text-align: center;
+}
+.discovery-empty h3 {
+  font-size: 17px;
+}
+.discovery-empty p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.discovery-empty .button {
+  min-width: 156px;
+}
+.discovery-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 </style>

@@ -1,5 +1,11 @@
 <script setup lang="ts">
-defineProps<{ title: string; description?: string; actionLabel?: string; actionTo?: string }>()
+defineProps<{
+  title: string
+  description?: string
+  actionLabel?: string
+  actionTo?: string
+  actionVariant?: 'primary' | 'secondary'
+}>()
 </script>
 
 <template>
@@ -7,7 +13,12 @@ defineProps<{ title: string; description?: string; actionLabel?: string; actionT
     <div class="empty-icon"><AppIcon name="book" :size="28" /></div>
     <h2>{{ title }}</h2>
     <p v-if="description">{{ description }}</p>
-    <NuxtLink v-if="actionLabel && actionTo" :to="actionTo" class="button button-secondary">
+    <NuxtLink
+      v-if="actionLabel && actionTo"
+      :to="actionTo"
+      class="button"
+      :class="actionVariant === 'primary' ? 'button-primary' : 'button-secondary'"
+    >
       {{ actionLabel }}
     </NuxtLink>
   </div>

@@ -222,7 +222,7 @@ test('旧轮候选仍可保存，历史和保存隔离账号，空推荐没有�
   )
   assert.deepEqual(
     history.tasks[0]?.items.map(({ kind }) => kind),
-    ['PRACTICE', 'EXPLORATION'],
+    ['EXPLORATION'],
   )
   assert.equal(history.tasks[1]?.applicable, false)
   assert.equal(history.tasks[1]?.source.latex, f.source.version.latex)
@@ -345,11 +345,11 @@ test('真实HTTP鉴权来源严格校验，读取纯读，生成202和保存201/
   >
   assert.deepEqual(
     recent.tasks[0]?.items.map(({ kind }) => kind),
-    ['STRUCTURAL', 'PRACTICE', 'EXPLORATION'],
+    ['STRUCTURAL', 'EXPLORATION'],
   )
   const saveUrl = origin + '/api/account/recommendations/' + task.id + '/save'
   assert.equal(
-    (await fetch(saveUrl, { method: 'POST', headers, body: JSON.stringify({ index: 1 }) })).status,
+    (await fetch(saveUrl, { method: 'POST', headers, body: JSON.stringify({ index: 2 }) })).status,
     400,
   )
   const save = () => fetch(saveUrl, { method: 'POST', headers, body: JSON.stringify({ index: 0 }) })

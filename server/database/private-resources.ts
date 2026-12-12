@@ -48,7 +48,7 @@ export async function readPrivateResource(
     case 'tasks':
       return db.recognitionTask.findFirst({
         where,
-        select: { id: true, inputFileId: true, status: true, mode: true, createdAt: true },
+        select: { id: true, inputFileId: true, status: true, createdAt: true },
       })
     case 'categories':
       return db.category.findFirst({ where, select: { id: true, name: true } })

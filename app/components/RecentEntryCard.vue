@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  label: string
+  label?: string
   title: string
   subtitle: string
   to: string
@@ -14,7 +14,7 @@ defineProps<{
 <template>
   <article class="card recent-entry">
     <NuxtLink :to="to" class="entry-link">
-      <div class="entry-heading">
+      <div v-if="label" class="entry-heading">
         <h2>{{ label }}</h2>
       </div>
       <div class="entry-body">

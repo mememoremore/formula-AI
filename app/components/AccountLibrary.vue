@@ -76,7 +76,7 @@ await Promise.all([listing.ready, categoryRequest.ready])
 </script>
 
 <template>
-  <section class="section" :aria-busy="status === 'pending' || refreshing">
+  <section :aria-busy="status === 'pending' || refreshing">
     <LibraryFormulaCollection
       :items="error || status === 'pending' ? [] : items"
       :heading="heading"
@@ -163,6 +163,7 @@ await Promise.all([listing.ready, categoryRequest.ready])
           "
           :action-label="nextCursor ? undefined : favoritesOnly ? '浏览公式库' : '上传公式图片'"
           :action-to="nextCursor ? undefined : favoritesOnly ? '/library' : '/upload'"
+          :action-variant="favoritesOnly ? 'primary' : 'secondary'"
         />
         <p v-if="feedback" class="error-text section" role="alert">{{ feedback }}</p>
         <button

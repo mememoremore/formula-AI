@@ -203,7 +203,7 @@ for (const width of [320, 390, 430, 1440])
     expect(favorites.items).toHaveLength(0)
     await visit(page, '/profile')
     await page.getByRole('link', { name: '回收站', exact: true }).click()
-    await expect(page.getByRole('heading', { name: '回收站', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '公式回收站', exact: true })).toBeVisible()
     await expect(
       page
         .getByRole('navigation', { name: '主导航' })
@@ -219,13 +219,13 @@ for (const width of [320, 390, 430, 1440])
     page.once('dialog', (dialog) => dialog.accept())
     await page.reload()
     await waitForHydration(page)
-    await page.getByRole('button', { name: '全选', exact: true }).click()
+    await page.getByRole('checkbox', { name: /全选/ }).check()
     await page.getByRole('button', { name: '恢复', exact: true }).click()
     await page
       .getByRole('dialog', { name: '恢复公式', exact: true })
       .getByRole('button', { name: '确认恢复', exact: true })
       .click()
-    await expect(page.getByRole('heading', { name: '回收站为空', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '回收站空空的', exact: true })).toBeVisible()
     const recovered = (await (
       await page.request.get('/api/account/library')
     ).json()) as FormulaLibraryPage
@@ -280,11 +280,11 @@ for (const width of [320, 390, 430, 1440])
       await expect.poll(() => clearRequests.length).toBe(2)
       expect(clearRequests[1]).toEqual(clearRequests[0])
     }
-    await expect(page.getByRole('heading', { name: '回收站为空', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '回收站空空的', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '清空', exact: true })).toHaveCount(0)
     await page.reload()
     await waitForHydration(page)
-    await expect(page.getByRole('heading', { name: '回收站为空', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '回收站空空的', exact: true })).toBeVisible()
     const blockedRestore = await page.request.post('/api/account/recycle-bin/restore', {
       headers,
       data: { items: [{ id: recycle.items[0]!.id, deletedAt: recycle.items[0]!.deletedAt }] },

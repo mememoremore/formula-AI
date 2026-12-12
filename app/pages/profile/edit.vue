@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AccountUser } from '#shared/types/account'
 
-definePageMeta({ middleware: 'auth', bottomNav: false, contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading' })
 useHead({ title: '编辑资料 · 墨析' })
 
 const session = useAccountSession()

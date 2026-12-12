@@ -1,20 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { HistoryTarget } from '#shared/schemas/history-management'
 import { useQueryClient } from '@tanstack/vue-query'
 import { formulaQueryKeys } from '~/queries/formula-queries'
 import { accountReadKeys } from '~/utils/account-cache'
 import { workspaceFeedback } from '~/utils/workspace-feedback'
+import LibraryCollectionHeading from './LibraryCollectionHeading.vue'
+import SelectionActionBar from './SelectionActionBar.vue'
 
 type Item = {
   id: string
   title?: string
   historyTitle?: string | null
   historyRevision?: number
+  status?: string
   image?: { name: string }
 }
 
-const props = defineProps<{ ownerId: string; kind: HistoryTarget['kind']; items: Item[] }>()
-const emit = defineEmits<{ refresh: [] }>()
+const props = defineProps<{
+  ownerId: string
+  kind: HistoryTarget['kind']
+  items: Item[]
+  heading?: string
+}>()
+const emit = defineEmits<{ refresh: []; removed: [ids: string[]] }>()
 const fetcher = useAccountFetch()
 const client = useQueryClient()
 const managing = ref(false)
@@ -27,12 +36,26 @@ const pending = ref<{
 } | null>(null)
 const title = ref('')
 const feedback = ref('')
-const selection = useBulkSelection(
-  () => props.items,
-  () => props.ownerId + ':' + props.kind,
-  () => busy.value || !!pending.value,
+const locked = computed(() => busy.value || !!pending.value)
+const selectable = computed(() =>
+  props.heading && props.kind === 'recognition'
+    ? props.items.filter((item) => item.status === 'COMPLETED' || item.status === 'FAILED')
+    : props.items,
 )
-const selected = selection.selected
+const selection = useBulkSelection(selectable, () => props.ownerId + ':' + props.kind, locked)
+const { selected, selectedItems } = selection
+
+function canSelect(id: string) {
+  return selectable.value.some((item) => item.id === id)
+}
+
+function beginSelection(id: string) {
+  if (locked.value || managing.value || !canSelect(id)) return false
+
+  selection.toggle(id)
+  managing.value = true
+  return true
+}
 
 function toggleManagement() {
   managing.value = !managing.value
@@ -53,6 +76,8 @@ function rename() {
 }
 
 function hide() {
+  if (locked.value || !selectedItems.value.length) return
+
   feedback.value = ''
   pending.value = {
     action: 'hide',
@@ -90,6 +115,13 @@ async function confirm() {
 
     pending.value = null
     selection.clear()
+    if (props.heading && command.action === 'hide') {
+      managing.value = false
+      emit(
+        'removed',
+        command.targets.map(({ id }) => id),
+      )
+    }
     // Keep the account session and other owners untouched; the parent reloads this history window.
     await Promise.all([
       refreshNuxtData(accountReadKeys.home),
@@ -114,10 +146,47 @@ watch(
 )
 </script>
 <template>
-  <button class="text-button" :disabled="busy || !!pending" @click="toggleManagement">
+  <template v-if="heading">
+    <LibraryCollectionHeading :heading="heading" :count="managing ? selected.length : undefined">
+      <template v-if="managing">
+        <button
+          type="button"
+          class="text-button history-selection-action"
+          :disabled="locked || !selectable.length"
+          @click="selection.selectAll"
+        >
+          全选
+        </button>
+        <button
+          type="button"
+          class="text-button history-selection-action"
+          :disabled="busy"
+          @click="toggleManagement"
+        >
+          完成
+        </button>
+      </template>
+    </LibraryCollectionHeading>
+    <slot
+      :managing="managing"
+      :locked="locked"
+      :selected="selected"
+      :can-select="canSelect"
+      :begin-selection="beginSelection"
+      :toggle="selection.toggle"
+    />
+    <SelectionActionBar
+      v-if="managing && selected.length"
+      label="所选识别记录操作"
+      action="删除记录"
+      :disabled="locked"
+      @action="hide"
+    />
+  </template>
+  <button v-else class="text-button" :disabled="busy || !!pending" @click="toggleManagement">
     {{ managing ? '退出管理' : '管理历史记录' }}
   </button>
-  <template v-if="managing">
+  <template v-if="!heading && managing">
     <BulkSelectionBar
       :count="selected.length"
       :busy="busy || !!pending"
@@ -150,7 +219,9 @@ watch(
   </template>
   <AppModal
     :open="!!pending"
-    :title="pending?.action === 'rename' ? '修改历史名称' : '隐藏历史记录'"
+    :title="
+      heading ? '删除识别记录' : pending?.action === 'rename' ? '修改历史名称' : '隐藏历史记录'
+    "
     @close="close"
   >
     <p>{{ pending?.label }}</p>
@@ -162,6 +233,7 @@ watch(
         :disabled="busy || pending.submittedTitle !== undefined"
       />
     </label>
+    <p v-else-if="heading">已保存的公式仍可在公式库查看。</p>
     <p v-else>仅隐藏历史入口，公式和原图会保留。运行中或暂停的任务需先完成或停止。</p>
     <p v-if="feedback" role="alert">{{ feedback }}</p>
     <button class="text-button" :disabled="busy" @click="close">取消</button>
@@ -175,6 +247,10 @@ watch(
   </AppModal>
 </template>
 <style scoped>
+.history-selection-action {
+  padding-inline: 8px;
+  font-weight: 600;
+}
 .history-choices {
   display: grid;
   gap: 12px;

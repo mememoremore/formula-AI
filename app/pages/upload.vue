@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ bottomNav: false, middleware: 'auth', contentWidth: 'reading' })
+definePageMeta({ bottomNav: false, contentWidth: 'reading' })
 useHead({ title: '公式识别 · 墨析' })
 
 const route = useRoute()
@@ -18,7 +18,6 @@ const submission = useRecognitionSubmission(session, selection)
 const {
   ownerId,
   flow,
-  mode,
   draft,
   requestedTitle,
   titleFeedback,
@@ -173,31 +172,6 @@ onScopeDispose(() => {
           />
           <span v-if="titleFeedback" class="error-text">{{ titleFeedback }}</span>
         </label>
-        <section class="mode-card" aria-labelledby="recognition-mode-title">
-          <h2 id="recognition-mode-title">识别模式</h2>
-          <div class="mode-options">
-            <label :class="{ selected: mode === 'handwritten' }">
-              <input
-                v-model="mode"
-                class="sr-only"
-                type="radio"
-                value="handwritten"
-                :disabled="selectionLocked"
-              />
-              手写公式
-            </label>
-            <label :class="{ selected: mode === 'printed' }">
-              <input
-                v-model="mode"
-                class="sr-only"
-                type="radio"
-                value="printed"
-                :disabled="selectionLocked"
-              />
-              印刷公式
-            </label>
-          </div>
-        </section>
       </div>
       <div v-if="pending" class="submission-status" role="status" aria-live="polite">
         <span class="busy-indicator" />
@@ -231,7 +205,6 @@ onScopeDispose(() => {
           {{ buttonLabel }}
         </button>
       </div>
-      <NuxtLink to="/library?view=recent" class="text-button recent-link">查看最近识别</NuxtLink>
     </section>
   </div>
   <details v-if="ownerId" class="upload-usage">
@@ -239,7 +212,7 @@ onScopeDispose(() => {
       查看今日额度
       <AppIcon name="chevron" :size="15" />
     </summary>
-    <AccountUsage :key="ownerId" :owner-id="ownerId" />
+    <AccountUsage :key="ownerId" :owner-id="ownerId" class="upload-usage-content" />
   </details>
   <div class="mobile-action-spacer" aria-hidden="true" />
 </template>
@@ -304,8 +277,7 @@ onScopeDispose(() => {
   min-width: 0;
   padding-inline: 8px;
 }
-.name-field,
-.mode-card {
+.name-field {
   display: block;
   min-width: 0;
   margin: 0;
@@ -324,35 +296,6 @@ onScopeDispose(() => {
   display: block;
   margin-top: 8px;
 }
-.mode-card {
-  margin-top: 14px;
-}
-.mode-card h2 {
-  font-size: 14px;
-  font-weight: 600;
-}
-.mode-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.mode-options label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 48px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.mode-options .selected {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
 .recognize-button {
   margin-top: 20px;
 }
@@ -362,9 +305,6 @@ onScopeDispose(() => {
   margin-top: 16px;
   line-height: 1.9;
   overflow-wrap: anywhere;
-}
-.recent-link {
-  margin-top: 8px;
 }
 .submission-status {
   margin-top: 16px;
@@ -420,16 +360,11 @@ onScopeDispose(() => {
   padding: 16px;
   border: 1px solid var(--color-border);
 }
-.mode-card {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border);
-}
-.mode-options {
-  margin-top: 8px;
-}
 .upload-usage {
-  margin-top: 16px;
+  margin-top: 6px;
+}
+.upload-usage-content {
+  margin-top: 4px;
 }
 .upload-usage summary {
   display: flex;

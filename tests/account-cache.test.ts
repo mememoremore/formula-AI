@@ -38,7 +38,7 @@ test('公式保存和识别完成覆盖同一组公式视图，但不替换固�
     'account-session',
   ])
     assert.equal(formulaViewsInvalidated(key), false)
-  assert.equal(recognitionInvalidates('home-recent', 'submitted'), false)
+  assert.equal(recognitionInvalidates('home-recent', 'submitted'), true)
   assert.equal(recognitionInvalidates('account-usage-owner-a', 'submitted'), true)
   assert.equal(recognitionInvalidates('account-usage-owner-a', 'completed'), false)
 })

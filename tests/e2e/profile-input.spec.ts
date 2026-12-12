@@ -162,12 +162,9 @@ test('编辑资料保存学习字段，保留头像兼容性和未确认写入�
   await expect(avatar).toHaveAttribute('src', '/images/default-avatar.svg')
   await expect(profile.getByRole('heading', { name: '原样草稿' })).toBeVisible()
   await expect(editProfile).toHaveAttribute('href', '/profile/edit')
-  const reviewEntry = page.getByRole('region', { name: '公式复习', exact: true })
+  const reviewEntry = page.getByRole('link', { name: '公式复习 去复习', exact: true })
   await expect(reviewEntry).toContainText('今天没有待复习的公式，继续积累吧！')
-  await expect(reviewEntry.getByRole('link', { name: '进入复习', exact: true })).toHaveAttribute(
-    'href',
-    '/review',
-  )
+  await expect(reviewEntry).toHaveAttribute('href', '/review')
   await expect(reviewEntry.locator('.review-mark .katex')).toBeVisible()
   await expect(reviewEntry.locator('.menu-chevron, .review-chevron')).toHaveCount(0)
   await expect(
@@ -216,20 +213,15 @@ test('编辑资料保存学习字段，保留头像兼容性和未确认写入�
   await visit(page, '/profile')
   await expect(reviewEntry).toContainText('今天有 1 条公式待复习')
   await expect(reviewEntry.locator('.review-mark .katex')).toBeVisible()
-  await expect(reviewEntry.getByRole('link', { name: '查看待复习', exact: true })).toHaveAttribute(
-    'href',
-    '/review',
-  )
-  const reviewButton = reviewEntry.getByRole('link', { name: '查看待复习', exact: true })
-  await expect(reviewEntry.locator('.review-summary')).toHaveCSS('margin-top', '5px')
-  const reviewTargetBox = await reviewButton.boundingBox()
-  const reviewLabelBox = await reviewButton.locator('span').boundingBox()
-  expect(reviewTargetBox!.height).toBeGreaterThanOrEqual(44)
-  expect(reviewLabelBox!.height).toBeGreaterThanOrEqual(35)
-  expect(reviewLabelBox!.height).toBeLessThan(reviewTargetBox!.height)
-  expect((await reviewEntry.boundingBox())!.height).toBeGreaterThanOrEqual(128)
-  expect((await reviewEntry.boundingBox())!.height).toBeLessThan(144)
-  await expect(reviewEntry).toHaveCSS('background-image', /^linear-gradient/)
-  await expect(reviewEntry.locator('.review-marks > span')).toHaveCount(3)
+  await expect(reviewEntry).toHaveAttribute('href', '/review')
+  await expect(reviewEntry.locator('.review-summary')).toHaveCSS('margin-top', '4px')
+  const reviewButton = reviewEntry.getByText('去复习', { exact: true })
+  await expect(reviewButton).toBeVisible()
+  expect((await reviewEntry.boundingBox())!.height).toBe(94)
+  const [buttonBox, copyBox] = await Promise.all([
+    reviewButton.boundingBox(),
+    reviewEntry.locator('.review-copy').boundingBox(),
+  ])
+  expect(buttonBox!.x).toBeGreaterThan(copyBox!.x + copyBox!.width)
   await page.screenshot({ path: test.info().outputPath('profile-review-390.png'), fullPage: true })
 })

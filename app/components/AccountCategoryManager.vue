@@ -73,7 +73,7 @@ async function remove() {
           :disabled="busy || !!deleting"
         />
       </label>
-      <div class="manager-actions">
+      <div class="manager-actions" :class="{ 'create-actions': !editing }">
         <button type="submit" class="button button-primary" :disabled="busy || !!deleting">
           {{ busy ? '正在保存…' : editing ? '保存名称' : '创建分类' }}
         </button>
@@ -130,6 +130,9 @@ async function remove() {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+.create-actions {
+  justify-content: center;
 }
 .manager-list {
   max-height: 280px;

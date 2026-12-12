@@ -325,6 +325,16 @@ summary::-webkit-details-marker {
   border-radius: var(--radius-control);
   background: #ffffffb8;
 }
+@media (max-width: 599px) {
+  .chat-message.assistant,
+  .explanation-base {
+    font-size: 1rem;
+  }
+  .chat-message.assistant :deep(.message-content),
+  .explanation-base :deep(.message-content) {
+    line-height: 1.625;
+  }
+}
 .message-source {
   display: flex;
   align-items: center;

@@ -20,7 +20,7 @@ API 校验身份和输入并持久化意图；Worker 处理长耗时工作。数
 | --------- | --------------------------------------------------------------------------------------------- |
 | 身份      | User、AuthSession、AuthAccount、AuthVerification、AuthRateLimit：Better Auth 账号、会话和验证 |
 | 文件      | StoredFile、ResourceLease、StorageCleanupAudit：对象元数据、写入租约与清理审计                |
-| 识别      | RecognitionTask：输入图、识别模式、请求键、状态与结果                                         |
+| 识别      | RecognitionTask：输入图、请求键、状态与结果                                                   |
 | 公式库    | Category、Formula、FormulaVersion、Favorite：分类、公式、不可变内容和收藏                     |
 | 对话      | Conversation、ChatMessage、ChatTurn、ChatCallAttempt：会话、消息、轮次与供应商调用审计        |
 | 配额/导出 | DailyUsage、ExportTask：UTC 日额度和 Word 任务                                                |
@@ -33,7 +33,7 @@ Formula 为用户可管理的条目，FormulaVersion 是内部不可变内容。
 
 1. 浏览器裁剪图片并准备上传键，以会话身份上传原始图片字节。
 2. API 校验类型、大小、真实图像内容，经 Sharp 处理后写入私有存储；数据库记录资源和租约。
-3. 浏览器携带 fileId、mode、requestKey 提交识别意图。
+3. 浏览器携带 fileId 和 requestKey 提交识别。旧识别模式字段仅用于兼容旧客户端与已保存请求。
 4. API 在事务内验证文件归属与状态、检查请求幂等、扣项目额度并入队。
 5. Worker 验证执行权，读取私有图片后调用 Python；适配器检查响应与 requestId 的绑定。
 6. 在仍持有执行权时提交结果并完成队列任务；页面读取任务/公式结果。

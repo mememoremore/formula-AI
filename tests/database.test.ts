@@ -218,11 +218,11 @@ test('分类名在同一用户内唯一，不同用户可以拥有同名分类',
 test('任务不能引用他人的文件，每用户请求幂等键不能重复', async () => {
   await assert.rejects(
     db.recognitionTask.create({
-      data: { ownerId: ownerB, inputFileId: fileA, requestKey: 'wrong-file', mode: 'PRINTED' },
+      data: { ownerId: ownerB, inputFileId: fileA, requestKey: 'wrong-file' },
     }),
   )
   const task = await db.recognitionTask.create({
-    data: { ownerId: ownerA, inputFileId: fileA, requestKey: 'same-request', mode: 'HANDWRITTEN' },
+    data: { ownerId: ownerA, inputFileId: fileA, requestKey: 'same-request' },
   })
   await assert.rejects(
     db.recognitionTask.create({
@@ -230,12 +230,11 @@ test('任务不能引用他人的文件，每用户请求幂等键不能重复',
         ownerId: ownerA,
         inputFileId: fileA,
         requestKey: 'same-request',
-        mode: 'HANDWRITTEN',
       },
     }),
   )
   await db.recognitionTask.create({
-    data: { ownerId: ownerB, inputFileId: fileB, requestKey: 'same-request', mode: 'PRINTED' },
+    data: { ownerId: ownerB, inputFileId: fileB, requestKey: 'same-request' },
   })
   await assert.rejects(
     db.formula.create({
@@ -246,7 +245,7 @@ test('任务不能引用他人的文件，每用户请求幂等键不能重复',
 
 test('一个任务不能生成两条公式，收藏不能跨用户且不会重复', async () => {
   const task = await db.recognitionTask.create({
-    data: { ownerId: ownerA, inputFileId: fileA, requestKey: randomUUID(), mode: 'HANDWRITTEN' },
+    data: { ownerId: ownerA, inputFileId: fileA, requestKey: randomUUID() },
   })
   const saved = await createFormula(db, {
     ownerId: ownerA,
@@ -355,7 +354,6 @@ test('检查约束拒绝损坏的元数据、无效重试计数和虚假置信�
         ownerId: ownerA,
         inputFileId: fileA,
         requestKey: randomUUID(),
-        mode: 'HANDWRITTEN',
         attemptCount: 4,
         maxAttempts: 3,
       },
@@ -367,7 +365,6 @@ test('检查约束拒绝损坏的元数据、无效重试计数和虚假置信�
         ownerId: ownerA,
         inputFileId: fileA,
         requestKey: randomUUID(),
-        mode: 'HANDWRITTEN',
         status: 'COMPLETED',
       },
     }),
@@ -412,7 +409,7 @@ test('删除临时用户会级联清理其资源，不受组合归属关系阻�
     },
   })
   const task = await db.recognitionTask.create({
-    data: { ownerId: id, inputFileId: file.id, requestKey: randomUUID(), mode: 'PRINTED' },
+    data: { ownerId: id, inputFileId: file.id, requestKey: randomUUID() },
   })
   const saved = await createFormula(db, {
     ownerId: id,

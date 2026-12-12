@@ -6,12 +6,14 @@ import { repairInputSchema } from '#shared/schemas/formula-repair'
 const props = defineProps<{ formula: SavedFormula; ownerId: string }>()
 const emit = defineEmits<{ saved: [] }>()
 const fetcher = useAccountFetch()
+const toastScope = 'formula-repair'
+const { showToast } = useToast(toastScope)
 const endpoint = `/api/account/formulas/${props.formula.id}/repair`
 const storageKey = `formula-repair-${props.ownerId}-${props.formula.id}`
 const task = ref<RepairTaskView | null>(null),
   domain = ref(''),
   busy = ref(false),
-  feedback = ref(''),
+  readFailed = ref(false),
   ready = ref(false)
 const pending = ref<{ requestKey: string; expectedVersionId: string; domain: string } | null>(null)
 const current = computed(() => props.formula.versions.at(-1)!)
@@ -38,11 +40,21 @@ async function read() {
     })
 
     if (disposed) return
+
+    const newError =
+      result?.id !== task.value?.id || result?.errorMessage !== task.value?.errorMessage
+
     task.value = result
+    readFailed.value = false
+    if (newError && result?.errorMessage) showToast(result.errorMessage)
+
     clearTimeout(timer)
     if (running.value) timer = setTimeout(read, 1500)
   } catch (error) {
-    if (!disposed) feedback.value = workspaceFeedback(error, '纠错记录读取失败。')
+    if (!disposed) {
+      readFailed.value = true
+      showToast(workspaceFeedback(error, '纠错记录读取失败。'))
+    }
   }
 }
 
@@ -50,11 +62,10 @@ async function propose() {
   if (busy.value || running.value || !ready.value) return
   clearTimeout(timer)
   if (!pending.value && !domain.value.trim()) {
-    feedback.value = '请输入所属领域。'
+    showToast('请输入公式所属领域。')
     return
   }
   busy.value = true
-  feedback.value = ''
   try {
     pending.value ??= {
       requestKey: crypto.randomUUID(),
@@ -79,7 +90,7 @@ async function propose() {
     timer = setTimeout(read, 1000)
   } catch (error) {
     if (!disposed) {
-      feedback.value = workspaceFeedback(error, '请求结果待确认，请确认原请求。')
+      showToast(workspaceFeedback(error, '请求结果待确认，请确认原请求。'))
 
       const status =
         (error as { statusCode?: number; status?: number }).statusCode ??
@@ -97,7 +108,6 @@ async function propose() {
 
 async function confirm() {
   if (busy.value || !task.value) return
-  feedback.value = ''
   busy.value = true
   try {
     await fetcher(endpoint + '/confirm', {
@@ -113,7 +123,7 @@ async function confirm() {
       await read()
     }
   } catch (error) {
-    if (!disposed) feedback.value = workspaceFeedback(error, '确认未完成，请核对最新公式。')
+    if (!disposed) showToast(workspaceFeedback(error, '确认未完成，请核对最新公式。'))
   } finally {
     if (!disposed) busy.value = false
   }
@@ -133,7 +143,7 @@ onMounted(async () => {
     }
     ready.value = true
   } catch {
-    feedback.value = '请求存储不可用，请先核对任务中心。'
+    showToast('请求存储不可用，请先核对任务中心。')
   }
   await read()
 })
@@ -141,7 +151,7 @@ onMounted(async () => {
 <template>
   <section v-if="formula.image" id="image-repair" class="stack" aria-label="AI看图纠错">
     <label>
-      <span class="field-label">所属领域</span>
+      <span class="field-label">公式所属领域</span>
       <input
         v-model="domain"
         class="input"
@@ -184,9 +194,14 @@ onMounted(async () => {
         </button>
       </template>
     </template>
-    <p v-if="feedback || task?.errorMessage" role="status">{{ feedback || task?.errorMessage }}</p>
-    <button v-if="feedback" class="text-button" :disabled="busy" @click="read">
+    <AppToast :scope="toastScope" />
+    <button v-if="readFailed" class="text-button" :disabled="busy" @click="read">
       重新读取纠错记录
     </button>
   </section>
 </template>
+<style scoped>
+.field-label {
+  margin-bottom: 10px;
+}
+</style>

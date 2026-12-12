@@ -19,6 +19,8 @@ defineEmits<{ toggle: [] }>()
 
 <style scoped>
 .favorite-button {
+  --favorite-accent: #ad3047;
+
   display: grid;
   flex: 0 0 44px;
   place-items: center;
@@ -38,7 +40,7 @@ defineEmits<{ toggle: [] }>()
     transform 180ms ease;
 }
 .favorite-button.is-active {
-  color: #8266d6;
+  color: var(--favorite-accent);
 }
 .favorite-button.is-active :deep(svg) {
   fill: currentColor;
@@ -46,7 +48,7 @@ defineEmits<{ toggle: [] }>()
 }
 @media (hover: hover) {
   .favorite-button:hover {
-    color: #8266d6;
+    color: var(--favorite-accent);
   }
 }
 @keyframes favorite-pop {

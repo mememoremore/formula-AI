@@ -1,7 +1,10 @@
-import { pageReturnDestination } from '#shared/navigation'
+import { pageReturnDestination, safeReturnPath } from '#shared/navigation'
 
 /** 有可信站内历史则返回；直达时使用归属入口，避免返回外站或认证中转页。 */
-export function usePageReturn(fallback: MaybeRefOrGetter<string>) {
+export function usePageReturn(
+  fallback: MaybeRefOrGetter<string>,
+  exact: MaybeRefOrGetter<boolean> = false,
+) {
   const route = useRoute()
   const router = useRouter()
   const origins = useState<Record<string, string>>('page-origins', () => ({}))
@@ -15,14 +18,18 @@ export function usePageReturn(fallback: MaybeRefOrGetter<string>) {
   onMounted(readHistory)
   watch(() => route.fullPath, readHistory)
 
-  const destination = computed(() =>
-    pageReturnDestination(
+  const destination = computed(() => {
+    const target = toValue(fallback)
+
+    if (toValue(exact)) return safeReturnPath(target, '/')
+
+    return pageReturnDestination(
       route.path,
       origins.value[route.fullPath],
       historyBack.value,
-      toValue(fallback),
-    ),
-  )
+      target,
+    )
+  })
 
   async function goBack() {
     if (router.options.history.state.back === destination.value) router.back()

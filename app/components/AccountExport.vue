@@ -5,6 +5,8 @@ import { workspaceFeedback } from '~/utils/workspace-feedback'
 import { usageInvalidated } from '~/utils/account-cache'
 
 const accountFetch = useAccountFetch()
+const owner = useAccountQueryOwner()
+const downloadIntent = useExportDownloadIntent()
 const props = defineProps<{ formula: SavedFormula }>()
 const busy = ref(false),
   open = ref(false),
@@ -25,7 +27,9 @@ function show() {
 }
 
 async function submit() {
-  if (busy.value || !version.value) return
+  const account = owner.value
+
+  if (busy.value || !version.value || !account) return
   busy.value = true
   feedback.value = ''
   requestKey ||= crypto.randomUUID()
@@ -42,9 +46,11 @@ async function submit() {
       signal: controller.signal,
     })
 
-    if (disposed) return
+    if (disposed || owner.value !== account) return
+
+    downloadIntent.value = { ownerId: account, taskId: task.id }
     clearNuxtData(usageInvalidated)
-    await navigateTo(`/exports/${task.id}`)
+    await navigateTo('/exports/' + encodeURIComponent(task.id))
   } catch (error) {
     if (!disposed)
       feedback.value = workspaceFeedback(
@@ -66,7 +72,12 @@ onScopeDispose(() => {
     <AppIcon name="download" :size="18" />
     导出 Word
   </button>
-  <AppModal :open="open" title="导出可编辑 Word" @close="!busy && (open = false)">
+  <AppModal
+    :open="open"
+    title="导出可编辑 Word"
+    :close-icon-size="26"
+    @close="!busy && (open = false)"
+  >
     <form class="stack" :aria-busy="busy" @submit.prevent="submit">
       <div v-if="version" class="export-preview">
         <p class="field-label">当前公式</p>
@@ -76,7 +87,7 @@ onScopeDispose(() => {
       <button class="button button-primary" type="submit" :disabled="busy || !version">
         {{ busy ? '正在提交…' : '生成 Word 文档' }}
       </button>
-      <p class="info-note">导出原生可编辑公式，并附上公式 LaTeX。未保存的编辑草稿不会导出。</p>
+      <p class="info-note">文档生成后会自动开始下载。仅导出已保存的公式，并附上 LaTeX。</p>
     </form>
     <WordUseGuide />
   </AppModal>

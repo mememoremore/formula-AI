@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'auth', contentWidth: 'reading' })
+definePageMeta({ contentWidth: 'reading' })
 useHead({ title: '知识图谱 · 墨析' })
 
 const { data: account, status, error, refresh } = await useAccountSession()

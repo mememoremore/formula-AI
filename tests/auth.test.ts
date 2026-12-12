@@ -100,7 +100,7 @@ async function provision(ownerId: string) {
     },
   })
   const task = await db.recognitionTask.create({
-    data: { ownerId, inputFileId: file.id, requestKey: randomUUID(), mode: 'HANDWRITTEN' },
+    data: { ownerId, inputFileId: file.id, requestKey: randomUUID() },
   })
   const result = await createFormula(db, {
     ownerId,

@@ -14,7 +14,6 @@ interface BatchDefinition {
   ownerId: string
   requestKey: string
   requestHash: string
-  mode: 'handwritten' | 'printed'
   processing: 'single' | 'multiple'
   images: { fileId: string; regions?: RecognitionRegion[] }[]
 }
@@ -26,15 +25,15 @@ export async function createRecognitionBatch(
   limits: UsageLimits,
   input: BatchDefinition,
 ) {
-  const { ownerId } = input
+  const { ownerId, requestHash } = input
   if (!hasValidResourceIdentity(ownerId, ownerId)) throw new WorkspaceError(401, '请先登录。')
   return resourceTransaction(db, ownerId, async (tx) => {
     const previous = await tx.recognitionBatch.findUnique({
       where: { ownerId_requestKey: { ownerId, requestKey: input.requestKey } },
     })
     if (previous) {
-      if (previous.requestHash !== input.requestHash)
-        throw new WorkspaceError(409, '这个请求编号已用于其他图片、模式、顺序或区域。')
+      if (previous.requestHash !== requestHash)
+        throw new WorkspaceError(409, '这个请求编号已用于其他批次内容。')
       return previous
     }
 
@@ -80,8 +79,7 @@ export async function createRecognitionBatch(
         ownerId,
         inputFileId: prepared[0]!.file.id,
         requestKey: input.requestKey,
-        requestHash: input.requestHash,
-        mode: input.mode === 'printed' ? 'PRINTED' : 'HANDWRITTEN',
+        requestHash,
         processing: input.processing === 'single' ? 'SINGLE' : 'MULTIPLE',
       },
     })
@@ -110,7 +108,7 @@ export async function createRecognitionBatch(
           regionId: id,
           number: 1,
           requestKey: 'batch:' + id + ':1',
-          requestHash: input.requestHash,
+          requestHash,
         })
       }
     await tx.recognitionBatchImage.createMany({ data: images })

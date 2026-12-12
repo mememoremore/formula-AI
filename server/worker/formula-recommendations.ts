@@ -2,7 +2,6 @@ import type { PgBoss } from 'pg-boss'
 import type { PrismaClient } from '../generated/prisma/client'
 import type { ChatAdapter } from '../chat/adapter'
 import {
-  isFormulaRecommendation,
   recommendationKey,
   recommendationSnapshotSchema,
   validateRecommendationOutput,
@@ -64,9 +63,7 @@ export async function processFormulaRecommendations(
         const result = validateRecommendationOutput(JSON.parse(text), snapshot.formulaId)
         if (
           result.recommendations.some(
-            (item) =>
-              isFormulaRecommendation(item) &&
-              exactFormulaText(item.latex) === exactFormulaText(snapshot.latex),
+            (item) => exactFormulaText(item.latex) === exactFormulaText(snapshot.latex),
           )
         )
           throw new Error('推荐不能重复源公式')

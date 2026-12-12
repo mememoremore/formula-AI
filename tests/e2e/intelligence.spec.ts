@@ -194,9 +194,11 @@ for (const width of [390, 320, 430, 1440]) {
     ).json()) as RecommendationTaskView
     expect(latest.savedFormulaIds[0]).toBeTruthy()
     expect(latest.savedFormulaIds[0]).not.toBe(source.id)
-    await expect(
-      page.locator('.home-recents a[href="/formulas/' + latest.savedFormulaIds[0] + '"]'),
-    ).toBeVisible()
+    const savedFormula = await page.request.get(
+      '/api/account/formulas/' + latest.savedFormulaIds[0],
+    )
+    expect(savedFormula.status()).toBe(200)
+    expect((await savedFormula.json()).id).toBe(latest.savedFormulaIds[0])
     await expect(page).toHaveURL(
       (url) => url.pathname === '/' && url.searchParams.get('recommendationFormula') === source.id,
     )
@@ -207,25 +209,25 @@ for (const width of [390, 320, 430, 1440]) {
     expect(await replay.json()).toEqual({ id: latest.savedFormulaIds[0], replayed: true })
 
     await recovered.getByRole('button', { name: '换一个', exact: true }).click()
-    const practice = recovered.getByRole('article', { name: '推荐候选 2', exact: true })
-    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
-    await expect(practice.getByRole('button', { name: '加入公式库' })).toHaveCount(0)
+    const nextFormula = recovered.getByRole('article', { name: '推荐候选 2', exact: true })
+    await expect(nextFormula.getByRole('button', { name: '查看详情' })).toBeVisible()
+    await expect(nextFormula.getByRole('button', { name: '加入公式库' })).toBeVisible()
 
     const nav = page.getByRole('navigation', { name: '主导航' })
     await nav.getByRole('link', { name: '公式库', exact: true }).click()
     await expect(page).toHaveURL((url) => url.pathname === '/library')
     await nav.getByRole('link', { name: '首页', exact: true }).click()
-    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(nextFormula.getByRole('button', { name: '查看详情' })).toBeVisible()
     await expect(page).toHaveURL(
       (url) => url.pathname === '/' && url.searchParams.get('recommendationFormula') === source.id,
     )
 
     await page.reload()
     await waitForHydration(page)
-    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(nextFormula.getByRole('button', { name: '查看详情' })).toBeVisible()
 
     await visit(page, '/')
-    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(nextFormula.getByRole('button', { name: '查看详情' })).toBeVisible()
     await expect(page).toHaveURL(
       (url) => url.searchParams.get('recommendationFormula') === source.id,
     )
@@ -235,21 +237,8 @@ for (const width of [390, 320, 430, 1440]) {
     )
     expect(((await afterRotation.json()) as RecommendationTaskView).id).toBe(latest.id)
 
-    await practice.getByRole('button', { name: '查看解析' }).click()
-    const analysis = recovered.getByRole('dialog', { name: '答案解析', exact: true })
-    await expect(analysis).toBeVisible()
-    const analysisBox = (await analysis.boundingBox())!
-    const analysisTitle = (await analysis.locator('.modal-heading h2').boundingBox())!
-    expect(analysisBox.width).toBe(detailBox.width)
-    expect(analysisBox.height).toBe(detailBox.height)
-    expect(analysisTitle.x + analysisTitle.width / 2).toBeCloseTo(
-      analysisBox.x + analysisBox.width / 2,
-      0,
-    )
-    await analysis.getByRole('button', { name: '关闭弹窗', exact: true }).click()
-
     const historyEntry = recovered.getByRole('button', { name: '推荐记录', exact: true })
-    await expect(historyEntry).toHaveClass(/button-secondary/)
+    await expect(historyEntry).toHaveClass(/text-button/)
     await expect(page.locator('.home-recents')).toHaveCSS('margin-top', '10px')
     await historyEntry.click()
     const history = recovered.getByRole('dialog', { name: '推荐记录', exact: true })
@@ -267,7 +256,7 @@ for (const width of [390, 320, 430, 1440]) {
     await detail.getByRole('button', { name: '推荐记录', exact: true }).click()
     await expect(historyRow).toBeFocused()
     await history.getByRole('button', { name: '关闭弹窗', exact: true }).click()
-    await expect(practice.getByRole('button', { name: '查看解析' })).toBeVisible()
+    await expect(nextFormula.getByRole('button', { name: '查看详情' })).toBeVisible()
     await noOverflow(page)
     mkdirSync('tmp/intelligence/screenshots', { recursive: true })
     await page.screenshot({

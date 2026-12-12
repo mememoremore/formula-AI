@@ -5,7 +5,7 @@ import { readTestOtp } from '../support/registration-mail'
 import { visit, waitForHydration } from './browser'
 import type { SavedFormula } from '../../shared/types/workspace'
 
-test('N 版复习列表展开答案、评分并切换范围 / 390px', async ({ page }) => {
+test('从公式复习整卡进入列表、逐题核对并切换范围 / 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const headers = { origin: testEnvironment.apiUrl }
   const email = 'recall-review-' + randomUUID() + '@formula.test'
@@ -63,9 +63,10 @@ test('N 版复习列表展开答案、评分并切换范围 / 390px', async ({ p
 
   await visit(page, '/profile')
   await waitForHydration(page)
-  const reviewEntry = page.getByRole('region', { name: '公式复习', exact: true })
+  const reviewEntry = page.getByRole('link', { name: '公式复习 去复习', exact: true })
   await expect(reviewEntry.getByRole('heading', { name: '公式复习', exact: true })).toBeVisible()
-  await reviewEntry.getByText('查看待复习', { exact: true }).click()
+  await expect(reviewEntry.getByText('查看待复习', { exact: true })).toHaveCount(0)
+  await reviewEntry.getByText('去复习', { exact: true }).click()
   await expect(page).toHaveURL(/\/review$/)
   const back = page.getByRole('link', { name: '返回上一页' })
   const intro = page.locator('.review-intro')
@@ -85,29 +86,60 @@ test('N 版复习列表展开答案、评分并切换范围 / 390px', async ({ p
   await expect(page.locator('.review-list')).toHaveCSS('gap', '12px')
   await expect(page.locator('.workspace-summary strong')).toHaveText('1')
   await expect(page.locator('.workspace-summary')).toHaveCSS('padding', '20px')
-  const recall = page.getByRole('article', { name: '回忆练习', exact: true })
-  await expect(recall).toHaveCSS('padding', '24px')
   await expect(page.locator('.workspace-summary')).toHaveCSS('margin-bottom', '0px')
   await expect(page.locator('.workspace-filter')).toHaveCSS('margin-bottom', '0px')
-  await expect(recall.getByText('c 代表哪一条边？')).toBeVisible()
-  await expect(recall.getByText('斜边', { exact: true })).toHaveCount(0)
-  await expect(recall.getByRole('group', { name: '本次复习评分' })).toHaveCount(0)
-  await recall.getByRole('button', { name: '想好了，查看答案' }).click()
-  await expect(recall.getByText('斜边', { exact: true })).toBeVisible()
-  await expect(recall.getByText('先判断三角形是不是直角三角形。')).toBeVisible()
+  const card = page.getByRole('link', { name: /平方和恒等式.*开始复习/ })
+  await expect(card).toBeVisible()
+  await expect(card.locator('.review-card-action')).toHaveText('开始复习')
+  await expect(page.getByText('c 代表哪一条边？')).toHaveCount(0)
+  await card.click()
+  await expect(page).toHaveURL(/\/review\?formulaId=/)
+  await expect(page.getByRole('heading', { name: '复习资料', exact: true })).toBeVisible()
+  const materials = page.getByRole('region', { name: '公式资料', exact: true })
+  await expect(materials).toContainText('适用于直角三角形。')
+  await expect(materials.locator('.material-formula')).toHaveCSS(
+    'background-color',
+    'rgb(250, 248, 253)',
+  )
+  await expect(page.getByRole('region', { name: '我的笔记', exact: true })).toContainText(
+    '先判断三角形是不是直角三角形。',
+  )
+  await expect(page.getByText('c 代表哪一条边？')).toHaveCount(0)
+  await expect(page.locator('.workspace-summary')).toHaveCount(0)
+  const returnToReview = page.getByRole('link', { name: '返回复习列表', exact: true })
+  await expect(returnToReview).toHaveAttribute('href', '/review')
+  await returnToReview.click()
+  await expect(page).toHaveURL(/\/review$/)
+  await card.click()
+  const startQuestions = page.getByRole('button', { name: '开始做题', exact: true })
+  await startQuestions.click()
+  await expect(page.getByRole('heading', { name: '复习安排', exact: true })).toBeVisible()
+  const quiz = page.getByRole('article', { name: '复习卡片', exact: true })
+  const check = quiz.getByRole('button', { name: '核对答案', exact: true })
+  await expect(quiz.getByText('c 代表哪一条边？')).toBeVisible()
+  await expect(check).toBeDisabled()
+  await quiz.getByRole('radio', { name: '斜边', exact: true }).check()
+  await check.click()
+  await expect(quiz.getByText('先判断三角形是不是直角三角形。')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
     true,
   )
 
-  await recall.getByRole('button', { name: /已熟练/ }).click()
+  await quiz.getByRole('button', { name: '完成这一轮', exact: true }).click()
+  await quiz.getByRole('button', { name: /都掌握了/ }).click()
+  await expect(page).toHaveURL(/\/review$/)
+  await expect(page.getByRole('status').filter({ hasText: '已安排下次复习' })).toBeVisible()
   await expect(page.getByText('暂无待复习卡片', { exact: true })).toBeVisible()
-  const filter = page.getByRole('switch', { name: '提前复习未到期卡片' })
-  await filter.check()
-  await expect(recall).toBeVisible()
-
-  await visit(page, '/review?formulaId=' + formula.id)
-  await waitForHydration(page)
-  const quiz = page.getByRole('article', { name: '复习卡片', exact: true })
+  await page.getByRole('switch', { name: '提前复习未到期卡片' }).check()
+  await expect(card).toBeVisible()
+  await card.click()
+  await expect(startQuestions).toBeVisible()
+  await startQuestions.click()
   await expect(quiz.getByRole('radio')).toHaveCount(2)
-  await expect(quiz.getByRole('button', { name: '核对答案' })).toBeVisible()
+  await expect(quiz.getByRole('button', { name: '返回复习列表', exact: true })).toHaveCount(0)
+
+  await visit(page, '/profile')
+  await visit(page, '/review?formulaId=' + formula.id)
+  await returnToReview.click()
+  await expect(page).toHaveURL(/\/review$/)
 })

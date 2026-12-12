@@ -68,6 +68,7 @@ defineProps<{ cameraTo: string }>()
   margin-bottom: 14px;
 }
 h1 {
+  text-align: center;
   font-size: clamp(30px, 8.5vw, 38px);
   line-height: 1.25;
   letter-spacing: -1.5px;

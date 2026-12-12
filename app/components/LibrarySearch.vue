@@ -65,8 +65,8 @@ input {
 input:focus {
   outline: none;
 }
-.library-search:has(input:focus-visible) {
-  box-shadow: 0 0 0 2px #a998f338;
+.library-search:has(input:focus) {
+  border-color: var(--color-input-focus);
 }
 input::placeholder {
   color: #8e91b3;

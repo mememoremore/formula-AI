@@ -2,13 +2,16 @@
 const props = defineProps<{
   open: boolean
   title: string
+  description?: string
   sheet?: boolean
   fullScreen?: boolean
   containedScroll?: boolean
+  closeIconSize?: number
 }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const titleId = useId()
+const descriptionId = useId()
 
 watch(
   () => props.open,
@@ -29,14 +32,19 @@ onMounted(() => {
     class="app-modal"
     :class="{ 'app-sheet': sheet, 'app-fullscreen': fullScreen, 'app-contained': containedScroll }"
     :aria-labelledby="titleId"
+    :aria-describedby="description ? descriptionId : undefined"
     @cancel.prevent="emit('close')"
     @click="$event.target === dialog && emit('close')"
   >
     <div class="modal-heading">
       <slot name="heading-prefix" />
-      <h2 :id="titleId">{{ title }}</h2>
+      <div v-if="description" class="modal-title-group">
+        <h2 :id="titleId">{{ title }}</h2>
+        <p :id="descriptionId" class="modal-description">{{ description }}</p>
+      </div>
+      <h2 v-else :id="titleId">{{ title }}</h2>
       <button type="button" class="icon-button" aria-label="关闭弹窗" @click="emit('close')">
-        <AppIcon name="close" />
+        <AppIcon name="close" :size="closeIconSize" />
       </button>
     </div>
     <div v-if="containedScroll" class="modal-body"><slot /></div>
@@ -73,6 +81,19 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
+}
+.modal-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  padding-inline-end: 4px;
+}
+.modal-description {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 .app-fullscreen {
   inset: 0;

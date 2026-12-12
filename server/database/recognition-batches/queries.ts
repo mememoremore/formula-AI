@@ -46,7 +46,6 @@ function snapshot(batch: BatchRow): RecognitionBatchState {
       width: image.file.width ?? 0,
       height: image.file.height ?? 0,
     })),
-    mode: batch.mode === 'PRINTED' ? 'printed' : 'handwritten',
     blockedCode: batch.blockedCode,
     createdAt: batch.createdAt.toISOString(),
     image: {
@@ -129,7 +128,6 @@ export async function readRecognitionBatches(
           status: true,
           historyTitle: true,
           historyRevision: true,
-          mode: true,
           createdAt: true,
           inputFile: { select: { name: true } },
           _count: { select: { regions: true, images: true } },
@@ -143,7 +141,6 @@ export async function readRecognitionBatches(
           status: row.status,
           historyTitle: row.historyTitle,
           historyRevision: row.historyRevision,
-          mode: row.mode === 'PRINTED' ? ('printed' as const) : ('handwritten' as const),
           image: { name: row.inputFile.name },
           regionCount: row._count.regions,
           imageCount: row._count.images,

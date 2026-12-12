@@ -1,5 +1,4 @@
 /** Contracts shared by account tasks and their inference adapters. */
-export type RecognitionMode = 'handwritten' | 'printed'
 
 export interface RecognitionResult {
   requestId: string

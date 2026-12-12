@@ -463,7 +463,6 @@ test('清理标记之后的并发识别不能引用DELETING文件，也不扣额
         ownerId: id,
         fileId: state.file.id,
         requestKey: randomUUID(),
-        mode: 'handwritten',
       }),
       /未找到/,
     )
@@ -478,7 +477,7 @@ test('识别先取得引用则清理保留；准入竞争不超账号上限，�
   const id = await owner(),
     state = await ready(id)
   const key = randomUUID(),
-    base = { ownerId: id, fileId: state.file.id, mode: 'handwritten' as const }
+    base = { ownerId: id, fileId: state.file.id }
   const tasks = await Promise.allSettled(
     [db, db2, db].map((client, i) =>
       submitRecognition(client, boss, defaultUsageLimits, {
@@ -674,7 +673,6 @@ test('全局识别准入跨账号竞争只接收一个剩余名额，拒绝方�
         submitRecognition(index ? db2 : db, boss, defaultUsageLimits, {
           ...value,
           requestKey: randomUUID(),
-          mode: 'handwritten',
         }),
       ),
     )
@@ -839,7 +837,6 @@ test('后台图片清理保护新图片、任务引用、PENDING、DOCX与无删
       ownerId: id,
       inputFileId: image.file.id,
       requestKey: randomUUID(),
-      mode: 'HANDWRITTEN',
     },
   })
   assert.equal((await cleanupFile(db, store, image.file.id, options)).outcome, 'REFERENCED_KEEP')

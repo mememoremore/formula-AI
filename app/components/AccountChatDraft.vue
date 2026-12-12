@@ -208,7 +208,11 @@ async function send() {
 </script>
 <template>
   <div class="new-chat">
-    <PageHeader title="新对话" :back-to="context ? '/formulas/' + context.formulaId : '/ai'" />
+    <PageHeader
+      class="new-chat-heading"
+      title="新对话"
+      :back-to="context ? '/formulas/' + context.formulaId : '/ai'"
+    />
     <div v-if="context" class="card draft-context">
       <p class="info-note">{{ context.title }}</p>
       <MathFormula :latex="context.latex" />
@@ -286,6 +290,9 @@ async function send() {
       var(--chat-keyboard-offset, 0px) + 100px
   );
 }
+.new-chat :deep(.new-chat-heading) {
+  margin-bottom: 8px;
+}
 .draft-context {
   padding: 16px;
   min-width: 0;
@@ -296,7 +303,7 @@ async function send() {
   align-items: center;
   gap: 12px 20px;
   padding: 24px;
-  margin: 16px 0;
+  margin: 4px 0 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);

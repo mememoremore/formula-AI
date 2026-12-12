@@ -1,6 +1,5 @@
 <script setup lang="ts">
 definePageMeta({
-  middleware: 'auth',
   bottomNav: false,
   alias: '/account/exports/:id',
   contentWidth: 'reading',
