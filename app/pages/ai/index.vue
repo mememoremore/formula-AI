@@ -26,7 +26,6 @@ watch(
 </script>
 <template>
   <div class="ai-page">
-    <AppBrand :account-user="session.data.value?.user ?? null" />
     <header class="ai-intro">
       <h1>AI 助手</h1>
       <NuxtLink v-if="ownerId" to="/ai/new" class="button button-primary new-conversation">

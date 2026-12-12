@@ -14,7 +14,6 @@ const { data: account, error, refresh, status } = useAccountSession()
 await useAccountSession()
 </script>
 <template>
-  <div class="library-brand"><AppBrand :account-user="account?.user ?? null" /></div>
   <header class="library-hero">
     <h1>我的公式库</h1>
     <div class="library-actions">
@@ -56,14 +55,6 @@ await useAccountSession()
 <style scoped>
 .library-content {
   margin-top: 6px;
-}
-.library-brand :deep(a) {
-  min-height: var(--control-hit-area);
-}
-.library-brand :deep(a[aria-label='查看我的资料']) {
-  min-width: var(--control-hit-area);
-  display: grid;
-  place-items: center;
 }
 .library-hero {
   display: grid;
