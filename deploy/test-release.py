@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as launch, \
     main()
     launch.assert_not_called()
     jobs[0]["conclusion"] = "success"
-    with patch("pathlib.Path.exists", lambda p: str(p).startswith("/root/") or p.is_file()):
+    with patch("pathlib.Path.exists", lambda p: not str(p).startswith("/root/") and p.is_file()):
         main()
         main()
         launch.assert_called_once()
