@@ -18,9 +18,14 @@ curl() { echo "$HTTP"; }
 git() { echo example; }
 export -f docker gh curl git
 
+unset IMAGE_VISIBILITY
+if IMAGE_VISIBILITY=public VISIBILITY=private HTTP=403 bash "$script"; then exit 1; fi
+if IMAGE_VISIBILITY=public VISIBILITY=public HTTP=403 bash "$script"; then exit 1; fi
 if VISIBILITY=public HTTP=403 bash "$script"; then exit 1; fi
 if VISIBILITY=private HTTP=200 bash "$script"; then exit 1; fi
 test ! -e release.txt
 VISIBILITY=private HTTP=403 bash "$script"
 test "$(wc -l < release.txt)" = 3
-echo "Privacy gates and manifest checks passed"
+IMAGE_VISIBILITY=public VISIBILITY=public HTTP=200 bash "$script"
+test "$(wc -l < release.txt)" = 3
+echo "Visibility gates and manifest checks passed"

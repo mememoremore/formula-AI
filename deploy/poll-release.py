@@ -40,8 +40,6 @@ def main():
             return
         if fetch("/commits/main")["sha"] != run["head_sha"]:
             return
-        if not Path("/root/.docker/config.json").exists():
-            raise RuntimeError("Run sudo docker login ghcr.io first")
 
         # A failed migration needs operator review. Never retry it on the next timer tick.
         marker.write_text(attempt)
