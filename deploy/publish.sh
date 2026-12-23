@@ -1,8 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
-prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+prefix="ghcr.io/${GITHUB_REPOSITORY,,}-prod"
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 trap 'docker logout ghcr.io >/dev/null' EXIT
+
+# A public source repository can grant anonymous access to newly linked packages.
+# Only a metadata-only scratch image may be sent before privacy is confirmed.
+check_private() {
+  local image="$1" package url visibility
+  package=${image##*/}
+  url="users/$GITHUB_REPOSITORY_OWNER/packages/container/$package"
+  if ! docker buildx imagetools inspect "$image:visibility-check" >/dev/null 2>&1; then
+    printf 'FROM scratch\nLABEL purpose="visibility-check"\n' |
+      docker buildx build --provenance=false --push --tag "$image:visibility-check" -
+  fi
+  visibility=$(gh api "$url" --jq '.visibility')
+  if [[ "$visibility" != private ]]; then
+    echo "::error::$package is not private. Upload blocked."
+    exit 1
+  fi
+  local response
+  response=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' \
+    "https://ghcr.io/token?service=ghcr.io&scope=repository:${image#ghcr.io/}:pull")
+  if [[ "$response" != 403 && "$response" != 401 ]]; then
+    echo "::error::Anonymous pull denial not confirmed for $package"
+    exit 1
+  fi
+}
+
+check_private "$prefix-app"
+check_private "$prefix-recognition"
 
 # Only Docker inputs affect each image. UI edits can keep the previous worker.
 backend=(Dockerfile .dockerignore package.json package-lock.json nuxt.config.ts tsconfig.json prisma.config.ts server shared scripts prisma)
@@ -14,7 +41,6 @@ publish() {
   local image="$1" context="$2" digest
   if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
     docker buildx build --platform linux/amd64 --push --tag "$image" \
-      --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
       --label "org.opencontainers.image.revision=$GITHUB_SHA" "$context"
   fi
   digest=$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ {print $2}')
