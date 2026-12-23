@@ -1,0 +1,57 @@
+name: Deploy Formula AI
+on:
+  workflow_dispatch:
+    inputs:
+      migrate:
+        description: 已核对数据库变更并允许在备份后执行待处理迁移
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: formula-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.images.outputs.value }}
+    steps:
+      - id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GH_REPO/actions/workflows/publish.yml/runs?event=workflow_run&branch=main&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion=="success") | .id')
+          [[ "$run" =~ ^[0-9]+$ ]] || { echo "Wait for Publish images on this commit"; exit 1; }
+          gh run download "$run" -n production-images
+          images=$(paste -sd- release.txt)
+          [[ "$images" =~ ^[a-f0-9]{64}-[a-f0-9]{64}-[a-f0-9]{64}$ ]]
+          echo "value=$images" >> "$GITHUB_OUTPUT"
+  request:
+    needs: verify
+    name: request-${{ inputs.migrate }}-${{ needs.verify.outputs.images }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Release requested" >> "$GITHUB_STEP_SUMMARY"
+  confirm:
+    needs: request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Wait for the verified production release
+        run: |
+          for attempt in {1..65}; do
+            if curl --max-time 8 -fsS -D headers -o /dev/null "https://www.ideal-formula.top/api/health?run=$GITHUB_RUN_ID" &&
+               grep -Eiq "^x-formula-release: $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT[[:space:]]*$" headers; then
+              echo "Verified $GITHUB_SHA in production" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Check formula-release.service logs before retrying"
+          exit 1
