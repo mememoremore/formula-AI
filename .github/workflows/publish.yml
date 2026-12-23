@@ -26,6 +26,7 @@ jobs:
           ref: ${{ github.sha }}
       - name: Publish changed images to GHCR
         env:
+          IMAGE_VISIBILITY: public
           GH_TOKEN: ${{ github.token }}
         run: bash deploy/publish.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

@@ -6,7 +6,7 @@ trap 'docker logout ghcr.io >/dev/null' EXIT
 
 # A public source repository can grant anonymous access to newly linked packages.
 # Only a metadata-only scratch image may be sent before privacy is confirmed.
-check_private() {
+check_visibility() {
   local image="$1" package url visibility
   package=${image##*/}
   url="users/$GITHUB_REPOSITORY_OWNER/packages/container/$package"
@@ -15,21 +15,24 @@ check_private() {
       docker buildx build --provenance=false --push --tag "$image:visibility-check" -
   fi
   visibility=$(gh api "$url" --jq '.visibility')
-  if [[ "$visibility" != private ]]; then
-    echo "::error::$package is not private. Upload blocked."
+  local expected=${IMAGE_VISIBILITY:-private}
+  if [[ "$visibility" != "$expected" ]]; then
+    echo "::error::$package is not $expected. Upload blocked."
     exit 1
   fi
   local response
   response=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' \
     "https://ghcr.io/token?service=ghcr.io&scope=repository:${image#ghcr.io/}:pull")
-  if [[ "$response" != 403 && "$response" != 401 ]]; then
+  if [[ "$expected" == public ]]; then
+    [[ "$response" == 200 ]] || { echo "::error::Anonymous pull unavailable for $package"; exit 1; }
+  elif [[ "$expected" != private || ( "$response" != 403 && "$response" != 401 ) ]]; then
     echo "::error::Anonymous pull denial not confirmed for $package"
     exit 1
   fi
 }
 
-check_private "$prefix-app"
-check_private "$prefix-recognition"
+check_visibility "$prefix-app"
+check_visibility "$prefix-recognition"
 
 # Only Docker inputs affect each image. UI edits can keep the previous worker.
 backend=(Dockerfile .dockerignore package.json package-lock.json nuxt.config.ts tsconfig.json prisma.config.ts server shared scripts prisma)
