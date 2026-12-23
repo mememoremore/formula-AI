@@ -8,8 +8,8 @@ flock -n 9
 release=$1
 allow_migration=$2
 backend=$3
-app="ghcr.io/mememoremore/formula-ai-app@sha256:$4"
-recognition="ghcr.io/mememoremore/formula-ai-recognition@sha256:$5"
+app="ghcr.io/mememoremore/formula-ai-prod-app@sha256:$4"
+recognition="ghcr.io/mememoremore/formula-ai-prod-recognition@sha256:$5"
 current=compose.release.yaml
 candidate="$state/candidate.yaml"
 previous="$state/before.yaml"
@@ -117,7 +117,7 @@ if ! cmp -s "$current" "$state/rollback.yaml"; then
       if ! grep -Fq -- "$image" "$current" "$state/rollback.yaml"; then
         docker image rm "$image" || echo "Kept $image"
       fi
-    done < <(awk '$1 == "image:" && $2 ~ /^ghcr.io\/mememoremore\/formula-ai-(app|recognition)@sha256:[a-f0-9]{64}$/ {print $2}' "$previous")
+    done < <(awk '$1 == "image:" && $2 ~ /^ghcr.io\/mememoremore\/formula-ai-prod-(app|recognition)@sha256:[a-f0-9]{64}$/ {print $2}' "$previous")
   fi
   cp "$state/rollback.yaml" "$previous"
 fi

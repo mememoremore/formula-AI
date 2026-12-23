@@ -114,7 +114,7 @@ Dockerfile 与生产 Compose 提供 Linux 镜像、固定转换工具、资源�
 
 ## GitHub Actions 发布
 
-在 main 上通过 Quality gates 后，Publish images 将应用和识别镜像推送到 GHCR。首次发布后核对两个包的 Private 可见性。生产机使用只含 read:packages 的经典令牌，执行 ` sudo docker login ghcr.io -u mememoremore ` 并在提示时输入令牌。把同一版本的 compose.sh、poll-release.py、upgrade.sh、install-release.sh 放到服务器的独立安装目录，在该目录执行 ` sudo bash install-release.sh `。安装器针对现有 /home/ubuntu/formula-ai 部署，启用两分钟轮询并设置全机历史日志上限 500M。
+在 main 上通过 Quality gates 后，Publish images 将应用和识别镜像推送到 GHCR。仅在两个 prod 包通过空镜像预检、GitHub 返回 private 且匿名拉取被拒绝后上传应用。生产机使用只含 read:packages 的经典令牌，执行 ` sudo docker login ghcr.io -u mememoremore ` 并在提示时输入令牌。把同一版本的 compose.sh、poll-release.py、upgrade.sh、install-release.sh 放到服务器的独立安装目录，在该目录执行 ` sudo bash install-release.sh `。安装器针对现有 /home/ubuntu/formula-ai 部署，启用两分钟轮询并设置全机历史日志上限 500M。
 
 在 GitHub Actions 选择 Deploy Formula AI、Run workflow、main。选择最近一次镜像发布成功的当前提交，构建摘要保留 30 天。勾选迁移前先审核待执行 SQL。工作流等待生产机健康确认，若超时应先核对服务器日志和容器，取消工作流无法中断已开始的服务器操作。生产机只读取公开仓库的请求，仓库改为私有时须同步调整 API 鉴权。
 
