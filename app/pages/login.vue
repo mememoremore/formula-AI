@@ -552,9 +552,6 @@ if (account.value?.user && !sessionError.value) {
   text-align: left;
 }
 @media (max-width: 599px) {
-  :global(.page-content:has(> .login-page)) {
-    padding-top: max(12px, var(--safe-area-top));
-  }
   .login-intro {
     min-height: 0;
     padding: 6px 0 14px;

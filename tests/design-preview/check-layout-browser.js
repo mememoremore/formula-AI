@@ -126,9 +126,18 @@ async function checkLayoutAndNavigation(page) {
     nav: parseFloat(getComputedStyle(document.querySelector('.bottom-nav')).paddingBottom),
   }))
   ensure(
-    safe.top === 56 && safe.bottom === 142 && safe.nav === 43,
-    '模拟上下安全区正确计入内容和导航（非真机认证）',
+    safe.top === 16 && safe.bottom === 108 && safe.nav === 9,
+    '手机 Chrome 不重复预留浏览器工具栏空间',
   )
+
+  await page.setViewportSize({ width: 768, height: 844 })
+  const wide = await page.evaluate(() => [
+    getComputedStyle(document.querySelector('.page-content')).paddingTop,
+    getComputedStyle(document.querySelector('.page-content')).paddingBottom,
+    getComputedStyle(document.querySelector('.bottom-nav')).paddingBottom,
+  ])
+  ensure(wide.join(',') === '56px,142px,43px', '宽屏保留原有安全区间距')
+  await page.setViewportSize({ width: 390, height: 844 })
 
   await page.goto(base + '/__layout?step=1')
   await ready()
