@@ -347,41 +347,44 @@ if (account.value?.user && !sessionError.value) {
           </p>
         </form>
         <form v-else class="stack login-fields" @submit.prevent="verifyRegistration">
-          <p class="info-note">请查收 {{ email }} 的验证码，有效期为 5 分钟。</p>
-          <label>
-            <span class="field-label">邮箱验证码</span>
-            <input
-              v-model.trim="otp"
-              class="input"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength="6"
-              required
-              placeholder="请输入 6 位验证码"
-              :disabled="busy"
-            />
-          </label>
+          <p class="info-note">请查收 Formula AI 的验证码，有效期为 5 分钟。</p>
+          <div>
+            <label class="field-label" for="registration-code">邮箱验证码</label>
+            <div class="code-field">
+              <input
+                id="registration-code"
+                v-model.trim="otp"
+                class="input"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                required
+                placeholder="请输入 6 位验证码"
+                :disabled="busy"
+              />
+              <button
+                class="text-button"
+                type="button"
+                :disabled="busy || resendWait > 0"
+                @click="resendCode"
+              >
+                {{ resendWait > 0 ? resendWait + ' 秒后重发' : '重新发送' }}
+              </button>
+            </div>
+          </div>
           <p v-if="feedback" class="form-feedback" role="status">{{ feedback }}</p>
           <button class="button button-primary" type="submit" :disabled="busy">
             {{ busy ? '正在确认…' : '验证并登录' }}
-          </button>
-          <button
-            class="text-button"
-            type="button"
-            :disabled="busy || resendWait > 0"
-            @click="resendCode"
-          >
-            {{ resendWait > 0 ? resendWait + ' 秒后可重发' : '重新发送验证码' }}
           </button>
           <button class="text-button" type="button" :disabled="busy" @click="returnToLogin">
             返回登录
           </button>
         </form>
-        <div class="switch-mode">
+        <div v-if="!registrationPending" class="switch-mode">
           <button
             type="button"
             class="text-button"
-            :disabled="busy || acknowledged || registrationPending"
+            :disabled="busy || acknowledged"
             @click="changeMode"
           >
             {{ isRegister ? '已有账号？去登录' : '还没有账号？创建一个' }}
@@ -504,6 +507,24 @@ if (account.value?.user && !sessionError.value) {
   color: var(--color-muted);
   transform: translateY(-50%);
 }
+.code-field {
+  position: relative;
+}
+.code-field .input {
+  padding-right: 104px;
+}
+.code-field .text-button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 94px;
+}
+.code-field .text-button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 18px;
+  border-left: 1px solid var(--color-border);
+}
 .switch-mode {
   margin-top: 12px;
   padding-top: 3px;
@@ -529,6 +550,19 @@ if (account.value?.user && !sessionError.value) {
 }
 .status-panel {
   text-align: left;
+}
+@media (max-width: 599px) {
+  :global(.page-content:has(> .login-page)) {
+    padding-top: max(12px, var(--safe-area-top));
+  }
+  .login-intro {
+    min-height: 0;
+    padding: 6px 0 14px;
+  }
+  .login-intro-copy {
+    align-self: start;
+    padding-top: 6px;
+  }
 }
 @media (min-width: 768px) {
   .login-card {

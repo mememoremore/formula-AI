@@ -213,6 +213,8 @@ function enter(event: KeyboardEvent) {
   display: flex;
   align-items: flex-end;
   gap: 4px;
+}
+.chat-composer.is-expanded form {
   height: 100%;
 }
 .chat-composer.is-expanded {

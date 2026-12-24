@@ -123,6 +123,12 @@ test('解释提问在回答前、追问在回答后，历史不暴露模型标�
     await expect(expand).toHaveCount(0)
     const collapsedBox = await input.locator('xpath=ancestor::dialog').boundingBox()
     expect(collapsedBox!.height).toBeLessThan(58)
+    const send = page.getByRole('button', { name: '发送提问', exact: true })
+    for (const control of [input, send]) {
+      const box = (await control.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(collapsedBox!.y)
+      expect(box.y + box.height).toBeLessThanOrEqual(collapsedBox!.y + collapsedBox!.height)
+    }
     const draft = '先写下我是怎么理解这条公式的。\n再说我在哪一步卡住了。\n最后补充一个具体的例子。'
     await input.fill(draft)
     await expect(expand).toBeVisible()

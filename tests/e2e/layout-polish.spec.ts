@@ -99,6 +99,12 @@ test('逐页排版：320、390、430、1440px 与缺关联状态', async ({ page
       .boundingBox()
     const camera = await page.getByRole('button', { name: '拍照', exact: true }).boundingBox()
     expect(Math.abs(album!.width - camera!.width)).toBeLessThan(1)
+    const cameraInput = page.getByLabel('拍摄公式图片', { exact: true })
+    await expect(cameraInput).toHaveAttribute('accept', 'image/*')
+    await expect(cameraInput).toHaveAttribute('capture', 'environment')
+    const albumInput = page.getByLabel('选择公式图片', { exact: true })
+    await expect(albumInput).toHaveAttribute('accept', 'image/jpeg,image/png')
+    await expect(albumInput).not.toHaveAttribute('capture')
     await expect(
       page.locator('.upload-settings').getByRole('radio', { name: '手写公式', exact: true }),
     ).toHaveCount(0)
