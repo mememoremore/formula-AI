@@ -110,12 +110,6 @@ await home.request
   font-size: 13px;
 }
 
-@media (max-width: 599px) {
-  .home-brand {
-    /* 抵消公共布局中重复叠加的间距，保留 28px 和顶部安全区中的较大值。 */
-    margin-top: calc(0px - min(28px, var(--safe-area-top)));
-  }
-}
 .home-brand :deep(a) {
   min-height: var(--control-hit-area);
 }

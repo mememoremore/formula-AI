@@ -246,10 +246,10 @@ await chat.request
   position: sticky;
   top: 0;
   z-index: 20;
-  margin-top: calc(-28px - var(--safe-area-top));
+  margin-top: calc(-1 * var(--page-top));
   margin-left: calc(-1 * var(--header-inset-left));
   margin-right: calc(-1 * var(--header-inset-right));
-  padding: calc(28px + var(--safe-area-top)) var(--header-inset-right) 8px var(--header-inset-left);
+  padding: var(--page-top) var(--header-inset-right) 8px var(--header-inset-left);
   background: var(--color-background);
 }
 .chat-header :deep(.page-header) {
