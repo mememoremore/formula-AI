@@ -29,12 +29,15 @@ WORKDIR /app
 ENV NODE_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000 PANDOC_PATH=/usr/local/bin/pandoc HOME=/tmp
 COPY --from=pandoc /tmp/pandoc-3.12.1/bin/pandoc /usr/local/bin/pandoc
 COPY --from=production-deps --chown=node:node /app/node_modules ./node_modules
+# prisma generate downloads the CLI engine only in the build stage.
+COPY --from=build --chown=node:node /app/node_modules/@prisma/engines/schema-engine-* ./node_modules/@prisma/engines/
 COPY --from=build --chown=node:node /app/server ./server
 COPY --from=build --chown=node:node /app/shared ./shared
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/package.json /app/prisma.config.ts ./
 COPY --chown=node:node scripts/worker.ts scripts/queue-setup.ts scripts/check-storage.ts ./scripts/
-COPY --from=build --chown=node:node /app/.output ./.output
 USER node
+RUN --network=none node node_modules/prisma/build/index.js -v | grep -F 'schema-engine-cli'
+COPY --from=build --chown=node:node /app/.output ./.output
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]
