@@ -74,6 +74,17 @@ watch(
   { immediate: true },
 )
 
+const manualRefreshing = ref(false)
+
+async function refreshTask() {
+  manualRefreshing.value = true
+  try {
+    await refresh()
+  } finally {
+    manualRefreshing.value = false
+  }
+}
+
 async function retry() {
   if (!task.value || busy.value || error.value || status.value === 'pending') return
   feedback.value = ''
@@ -184,8 +195,8 @@ await request
       {{ recoveryWarning }}
     </p>
     <div class="task-links">
-      <button class="text-button" :disabled="busy || status === 'pending'" @click="refresh()">
-        {{ status === 'pending' ? '正在读取…' : '刷新任务状态' }}
+      <button class="text-button" :disabled="busy || manualRefreshing" @click="refreshTask">
+        {{ manualRefreshing ? '正在读取…' : '刷新任务状态' }}
       </button>
       <NuxtLink to="/library?space=account&view=recent" class="text-button">最近识别</NuxtLink>
     </div>

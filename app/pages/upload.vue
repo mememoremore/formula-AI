@@ -109,7 +109,7 @@ onScopeDispose(() => {
   <input
     ref="cameraInput"
     type="file"
-    accept="image/jpeg,image/png"
+    accept="image/*"
     capture="environment"
     class="sr-only"
     tabindex="-1"
