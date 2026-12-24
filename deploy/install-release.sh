@@ -6,7 +6,7 @@ target=/usr/local/lib/formula-release
 state=/var/lib/formula-release
 install -d -m 755 "$target" "$state" "$state/public"
 install -d -m 700 "$state/backups"
-install -m 755 "$source_dir/upgrade.sh" "$source_dir/poll-release.py" "$target/"
+install -m 755 "$source_dir/upgrade.sh" "$source_dir/poll-release.py" "$source_dir/web-bundle.sh" "$target/"
 if ! cmp -s "$source_dir/compose.sh" deploy/compose.sh; then
   cp -n deploy/compose.sh "$state/compose.original.sh"
   install -m 755 "$source_dir/compose.sh" deploy/compose.sh

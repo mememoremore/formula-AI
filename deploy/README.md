@@ -114,7 +114,19 @@ Dockerfile 与生产 Compose 提供 Linux 镜像、固定转换工具、资源�
 
 ## GitHub Actions 发布
 
-在 main 上通过 Quality gates 后，Publish images 将应用和识别镜像推送到 GHCR。两个 prod 包须为 public，且允许匿名拉取。生产机无需登录 GHCR，按镜像摘要拉取。密钥、业务数据和模型权重不得打包进镜像。把同一版本的 compose.sh、poll-release.py、upgrade.sh、install-release.sh 放到服务器的独立安装目录，在该目录执行 ` sudo bash install-release.sh `。安装器针对现有 /home/ubuntu/formula-ai 部署，启用两分钟轮询并设置全机历史日志上限 500M。
+### Web 增量发布
+
+应用镜像使用 GHCR 的 `buildcache` 标签复用最终镜像的内联缓存。生产依赖与 Nuxt 编译分开构建，最后一层只复制 `.output`。镜像仍按不可变摘要部署。Publish images 从同一镜像导出 `web.tar.gz`，随摘要保存为 Actions 构建产物。
+
+公开仓库手动发布时，工作流暂时创建 `cd-web-运行编号-尝试编号` 预发布及同名标签，上传的内容仅限公开应用镜像中的 `.output`。创建和清理需要 `contents: write`。任务结束后 cleanup 删除本次预发布和标签，强制取消后应核对是否残留。服务器无需 GitHub 写权限或下载令牌。
+
+仅当后端指纹、识别镜像均未变化，且未授权迁移时，服务器才复用已运行的 Worker 镜像作为 Web 运行环境。增量包由成功的发布请求步骤提供 SHA-256，在隔离容器中解包后只读挂载。查看实际 Web 版本时要同时看 `compose.release.yaml` 中的挂载和 `/api/health` 的发布标识。当前与上一次的目录保留用于回滚。
+
+首次切换 Dockerfile 需要完整发布，拉取前须有超过 3072 MiB 可用空间。增量发布前须有超过 1536 MiB，切换前保留超过 1024 MiB。校验或下载失败时旧站继续运行。确认服务已结束后，可勾选 `full_image` 走 GHCR 镜像路径，不必勾选 `migrate`。旧版发布请求不带增量摘要，仍按完整发布处理。
+
+### 安装与操作
+
+在 main 上通过 Quality gates 后，Publish images 将应用和识别镜像推送到 GHCR。两个 prod 包须为 public，且允许匿名拉取。生产机无需登录 GHCR，按镜像摘要拉取。密钥、业务数据和模型权重不得打包进镜像。把同一版本的 compose.sh、poll-release.py、upgrade.sh、web-bundle.sh、install-release.sh 放到服务器的独立安装目录，在该目录执行 ` sudo bash install-release.sh `。安装器针对现有 /home/ubuntu/formula-ai 部署，启用两分钟轮询并设置全机历史日志上限 500M。
 
 在 GitHub Actions 选择 Deploy Formula AI、Run workflow、main。选择最近一次镜像发布成功的当前提交，构建摘要保留 30 天。勾选迁移前先审核待执行 SQL。工作流等待生产机健康确认，若超时应先核对服务器日志和容器，取消工作流无法中断已开始的服务器操作。生产机只读取公开仓库的请求，仓库改为私有时须同步调整 API 鉴权。
 
