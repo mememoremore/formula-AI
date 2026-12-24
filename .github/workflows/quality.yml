@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run quality:quick
+      - run: bash deploy/test-publish.sh && python3 deploy/test-release.py && bash deploy/test-web.sh
   integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

@@ -12,6 +12,7 @@ REPO = "mememoremore/formula-AI"
 API = f"https://api.github.com/repos/{REPO}"
 STATE = Path("/var/lib/formula-release")
 REQUEST = re.compile(r"request-(true|false)-([a-f0-9]{64})-([a-f0-9]{64})-([a-f0-9]{64})")
+WEB = re.compile(r"web-([a-f0-9]{64})")
 
 
 def fetch(path):
@@ -34,16 +35,25 @@ def main():
             return
 
         jobs = fetch(f'/actions/runs/{run["id"]}/attempts/{run["run_attempt"]}/jobs')["jobs"]
-        requests = [REQUEST.fullmatch(job["name"]) for job in jobs if job["conclusion"] == "success"]
-        valid = [match for match in requests if match]
+        valid = [
+            (job, match) for job in jobs
+            if job["conclusion"] == "success" and (match := REQUEST.fullmatch(job["name"]))
+        ]
         if len(valid) != 1 or not any(j["name"] == "confirm" and j["status"] == "in_progress" for j in jobs):
             return
         if fetch("/commits/main")["sha"] != run["head_sha"]:
             return
 
+        job, request = valid[0]
+        bundles = [
+            match[1] for step in job.get("steps", [])
+            if step["conclusion"] == "success" and (match := WEB.fullmatch(step["name"]))
+        ]
+        bundle = bundles[0] if len(bundles) == 1 else ""
+
         # A failed migration needs operator review. Never retry it on the next timer tick.
         marker.write_text(attempt)
-        subprocess.run(["/usr/local/lib/formula-release/upgrade.sh", attempt, *valid[0].groups()],
+        subprocess.run(["/usr/local/lib/formula-release/upgrade.sh", attempt, *request.groups(), bundle],
                        check=True, stdin=subprocess.DEVNULL)
 
 

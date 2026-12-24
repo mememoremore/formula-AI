@@ -26,9 +26,15 @@ with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as launch, \
     main()
     launch.assert_not_called()
     jobs[0]["conclusion"] = "success"
+    jobs[0]["steps"] = [dict(name="web-" + "b" * 64, conclusion="success")]
     with patch("pathlib.Path.exists", lambda p: not str(p).startswith("/root/") and p.is_file()):
         main()
         main()
         launch.assert_called_once()
         assert launch.call_args.args[0][1:3] == ["123-2", "false"]
+        assert launch.call_args.args[0][-1] == "b" * 64
+        run["run_attempt"] = 3
+        jobs[0]["steps"] = []
+        main()
+        assert launch.call_args.args[0][-1] == ""
 print("Branch, failure, approval and deduplication tests passed")

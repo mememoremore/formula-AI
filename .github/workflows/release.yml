@@ -6,6 +6,10 @@ on:
         description: 已核对数据库变更并允许在备份后执行待处理迁移
         type: boolean
         default: false
+      full_image:
+        description: 跳过 Web 增量包，直接使用 GHCR 完整镜像
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: read
@@ -16,8 +20,13 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
     outputs:
       images: ${{ steps.images.outputs.value }}
+      bundle: ${{ steps.bundle.outputs.digest }}
+      temporary: ${{ steps.bundle.outputs.created }}
     steps:
       - id: images
         env:
@@ -32,20 +41,39 @@ jobs:
           images=$(paste -sd- release.txt)
           [[ "$images" =~ ^[a-f0-9]{64}-[a-f0-9]{64}-[a-f0-9]{64}$ ]]
           echo "value=$images" >> "$GITHUB_OUTPUT"
+      - id: bundle
+        if: ${{ !inputs.migrate && !inputs.full_image && github.event.repository.private == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ -f web.tar.gz ]] || exit 0
+          tag="cd-web-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --notes "Temporary web bundle for run $GITHUB_RUN_ID"; then
+            echo "created=true" >> "$GITHUB_OUTPUT"
+            if gh release upload "$tag" web.tar.gz; then
+              echo "digest=$(sha256sum web.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "::warning::Web transfer unavailable, using pinned images"
   request:
     needs: verify
     name: request-${{ inputs.migrate }}-${{ needs.verify.outputs.images }}
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "Release requested" >> "$GITHUB_STEP_SUMMARY"
+      - name: web-${{ needs.verify.outputs.bundle || 'full' }}
+        run: echo "Release requested" >> "$GITHUB_STEP_SUMMARY"
   confirm:
     needs: request
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Wait for the verified production release
         run: |
-          for attempt in {1..65}; do
+          deadline=$((SECONDS + 2580))
+          while (( SECONDS < deadline )); do
             if curl --max-time 8 -fsS -D headers -o /dev/null "https://www.ideal-formula.top/api/health?run=$GITHUB_RUN_ID" &&
                grep -Eiq "^x-formula-release: $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT[[:space:]]*$" headers; then
               echo "Verified $GITHUB_SHA in production" >> "$GITHUB_STEP_SUMMARY"
@@ -55,3 +83,15 @@ jobs:
           done
           echo "::error::Check formula-release.service logs before retrying"
           exit 1
+  cleanup:
+    needs: [verify, confirm]
+    if: always() && needs.verify.outputs.temporary == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Remove this attempt's temporary bundle
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "cd-web-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --cleanup-tag --yes

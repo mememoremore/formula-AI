@@ -42,8 +42,14 @@ fingerprint() {
 
 publish() {
   local image="$1" context="$2" digest
+  local -a cache=()
+  if [[ "$context" == . ]]; then
+    # Only export the final image's inline cache, never public build stages.
+    cache=(--cache-from "type=registry,ref=$prefix-app:buildcache"
+           --cache-to type=inline --tag "$prefix-app:buildcache")
+  fi
   if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
-    docker buildx build --platform linux/amd64 --push --tag "$image" \
+    docker buildx build --platform linux/amd64 --push --tag "$image" "${cache[@]}" \
       --label "org.opencontainers.image.revision=$GITHUB_SHA" "$context"
   fi
   digest=$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ {print $2}')

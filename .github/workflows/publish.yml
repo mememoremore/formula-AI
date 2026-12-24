@@ -29,9 +29,20 @@ jobs:
           IMAGE_VISIBILITY: public
           GH_TOKEN: ${{ github.token }}
         run: bash deploy/publish.sh
+      - name: Export the exact web bundle from the published image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-prod-app@sha256:$(sed -n '2p' release.txt)"
+          container=$(docker create "$image")
+          trap 'docker rm "$container"' EXIT
+          docker cp "$container:/app/.output/." - | gzip -1 > web.tar.gz
+          echo "Web bundle: $(stat -c%s web.tar.gz) bytes" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: production-images
-          path: release.txt
+          path: |
+            release.txt
+            web.tar.gz
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30

@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 cd /home/ubuntu/formula-ai
 state=/var/lib/formula-release
+source /usr/local/lib/formula-release/web-bundle.sh
 exec 9>"$state/lock"
 flock -n 9
 release=$1
@@ -16,21 +17,32 @@ previous="$state/before.yaml"
 compose() { sh deploy/compose.sh "$@"; }
 
 worker=$app
+web=$app
+bundle=${6:-}
+mount=
+available() { df -Pm . | awk 'NR==2 {print $4}'; }
 if [[ -f $current && $(head -1 "$current") == "# backend $backend" ]]; then
   worker=$(docker inspect -f '{{.Config.Image}}' formula-ai-prod-worker-1)
+  if can_use_web_bundle "$allow_migration" "$bundle" "$worker" "$recognition" "$current"; then
+    test "$(available)" -gt 1536
+    prepare_web_bundle "$state/web" "$release" "$bundle" "$worker"
+    web=$worker
+    mount="      - $state/web/$bundle:/app/.output:ro"
+  fi
 fi
 
 cat > "$candidate" <<EOF
 # backend $backend
 services:
   initialize:
-    image: $app
+    image: $web
   web:
-    image: $app
+    image: $web
     environment:
       FORMULA_RELEASE_MARKER: /run/formula/release
     volumes:
       - /var/lib/formula-release/public:/run/formula:ro
+$mount
   worker:
     image: $worker
   recognition:
@@ -43,13 +55,15 @@ next() {
 }
 
 next config --quiet
+changed=true
 if cmp -s "$candidate" "$current"; then
+  changed=false
   echo 'Images already deployed'
-else
-  test "$(df -Pm . | awk 'NR==2 {print $4}')" -gt 3072
-  next pull web worker recognition
-  test "$(df -Pm . | awk 'NR==2 {print $4}')" -gt 1024
+elif [[ -z "$mount" ]]; then
+  test "$(available)" -gt 3072
+  next pull --policy missing web worker recognition
 fi
+test "$(available)" -gt 1024
 
 migrate=false
 if ! status=$(next --profile setup run --rm --no-deps initialize node node_modules/prisma/build/index.js migrate status 2>&1); then
@@ -59,9 +73,10 @@ if ! status=$(next --profile setup run --rm --no-deps initialize node node_modul
   migrate=true
 fi
 
-if [[ -f $current ]]; then
+# A confirmation retry must not replace the last known rollback version.
+if [[ $changed == true && -f $current ]]; then
   cp "$current" "$state/rollback.yaml"
-else
+elif [[ ! -f $state/rollback.yaml || ! -f $current ]]; then
   printf 'services: {}\n' > "$state/rollback.yaml"
 fi
 restore() {
@@ -70,7 +85,7 @@ restore() {
   if (( status != 0 )); then
     if [[ $migration_started == true ]]; then
       echo "Database upgrade started. Check migration status and backup $backup before recovery."
-    else
+    elif [[ $changed == true ]]; then
       cp "$state/rollback.yaml" "$current"
       compose up -d --wait --wait-timeout 300 storage recognition web worker
     fi
@@ -109,6 +124,7 @@ echo "$release" > "$state/public/release.tmp"
 mv "$state/public/release.tmp" "$state/public/release"
 trap - EXIT
 echo "Verified $release"
+retire_web_bundles "$state/web" "$current" "$state/rollback.yaml" || echo "Web bundle cleanup needs review"
 
 # Retire only digests explicitly recorded by this deployer, never global Docker data.
 if ! cmp -s "$current" "$state/rollback.yaml"; then
